@@ -3,10 +3,34 @@
 package proc
 
 import (
+	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
+
+// A process walk calls Get once per ancestor; reuse one snapshot briefly
+// instead of enumerating every process each time.
+var (
+	snapMu   sync.Mutex
+	snapAt   time.Time
+	snapLast []Info
+)
+
+func cachedSnapshot() ([]Info, error) {
+	snapMu.Lock()
+	defer snapMu.Unlock()
+	if snapLast != nil && time.Since(snapAt) < time.Second {
+		return snapLast, nil
+	}
+	all, err := snapshot()
+	if err != nil {
+		return nil, err
+	}
+	snapLast, snapAt = all, time.Now()
+	return all, nil
+}
 
 func snapshot() ([]Info, error) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
@@ -67,7 +91,7 @@ func creationTime(pid int) int64 {
 // may now belong to an unrelated, newer process. We detect that by comparing
 // creation times and report PPID 0 when the parent is younger than the child.
 func Get(pid int) (Info, error) {
-	all, err := snapshot()
+	all, err := cachedSnapshot()
 	if err != nil {
 		return Info{}, err
 	}
