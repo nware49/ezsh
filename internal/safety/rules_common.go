@@ -60,7 +60,9 @@ var posixReadOnly = map[string]roCheck{
 		return longFlag(a, "list-extensions", "status", "version")
 	},
 	"systemd-analyze": nil, "loginctl": sub("list-sessions", "list-users", "show-session", "session-status", "user-status"),
-	"df -h": nil, "column -t": nil,
+	"exit": nil, "return": nil, "break": nil, "continue": nil, "wait": nil, "jobs": nil, "fg": nil, "bg": nil, "read": nil,
+	"shift": nil, "getopts": nil, "let": nil, "times": nil, "caller": nil, "dirs": nil, "compgen": nil, "string": nil, "math": nil,
+	"count": nil, "contains": nil, "status": nil, "argparse": nil, "set_color": nil, "prompt_pwd": nil, "path": nil, "random": nil,
 }
 
 // commonRules handles cross-platform developer tools.

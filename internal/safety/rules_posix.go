@@ -150,7 +150,8 @@ func posixRules(r *rc) bool {
 			return true
 		}
 		if r.stage > 0 {
-			return true // stdin interpreter: handled by pipeline rules
+			r.added = true // reads code from stdin: the pipeline rules explain the risk
+			return true
 		}
 		r.add("shell.interactive", Medium, "starts a new shell")
 		return true
@@ -606,7 +607,8 @@ func interpreterRule(r *rc) bool {
 		return r.medium("script.run", "runs the script "+p[0])
 	}
 	if r.stage > 0 {
-		return true // reading code from stdin: pipeline rules decide
+		r.added = true // reading code from stdin: pipeline rules decide
+		return true
 	}
 	return r.medium("shell.interactive", "starts an interactive interpreter")
 }

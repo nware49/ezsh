@@ -193,3 +193,13 @@ func TestSummaryLabels(t *testing.T) {
 		t.Errorf("Summary = %q", got)
 	}
 }
+
+func TestWSLHostIP(t *testing.T) {
+	p := &FakeProbe{Files: map[string]string{"/proc/net/route": "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\neth0\t00000000\t0100A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\neth0\t0000A8C0\t00000000\t0001\t0\t0\t0\t00F0FFFF\t0\t0\t0\n"}}
+	if got := WSLHostIP(p); got != "192.168.0.1" {
+		t.Errorf("WSLHostIP = %q", got)
+	}
+	if WSLHostIP(&FakeProbe{}) != "" {
+		t.Error("expected empty without route table")
+	}
+}

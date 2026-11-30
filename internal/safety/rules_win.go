@@ -429,6 +429,7 @@ func cmdExeRule(r *rc) bool {
 		}
 	}
 	if r.stage > 0 {
+		r.added = true
 		return true
 	}
 	r.add("shell.interactive", Medium, "starts a new Command Prompt")
@@ -475,10 +476,8 @@ func powershellExeRule(r *rc) bool {
 			}
 		}
 	}
-	if r.stage > 0 {
-		return true
-	}
-	if r.added {
+	if r.stage > 0 || r.added {
+		r.added = true
 		return true
 	}
 	r.add("shell.interactive", Medium, "starts a new PowerShell session")

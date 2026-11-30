@@ -242,7 +242,10 @@ func cleanVersion(s string) string {
 
 func shellVersion(ctx context.Context, p Probe, si ShellInfo, e *Environment, opts Options) string {
 	if si.Name == Cmd {
-		return e.OS.Version
+		if e.OS.Family == "windows" {
+			return e.OS.Version
+		}
+		return ""
 	}
 	if si.Path == "" || opts.NoVersionProbe {
 		return defaultVersion(si.Name)
