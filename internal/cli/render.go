@@ -1,15 +1,8 @@
 package cli
 
 import (
-	"bytes"
 	"fmt"
-	"os"
 	"strings"
-
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/formatters"
-	"github.com/alecthomas/chroma/v2/lexers"
-	"github.com/alecthomas/chroma/v2/styles"
 
 	"github.com/nware49/ezsh/internal/env"
 	"github.com/nware49/ezsh/internal/safety"
@@ -21,39 +14,7 @@ func (u *UI) Highlight(command string, sh env.Shell, theme string) string {
 	if !u.color {
 		return command
 	}
-	name := "bash"
-	switch sh.Family() {
-	case env.FamilyPowerShell:
-		name = "powershell"
-	case env.FamilyCmd:
-		name = "batch"
-	case env.FamilyFish:
-		name = "fish"
-	}
-	lexer := lexers.Get(name)
-	if lexer == nil {
-		return command
-	}
-	lexer = chroma.Coalesce(lexer)
-	styleName, formatterName := "monokai", "terminal16"
-	switch theme {
-	case "dark":
-		styleName, formatterName = "monokai", "terminal256"
-	case "light":
-		styleName, formatterName = "friendly", "terminal256"
-	}
-	if strings.Contains(os.Getenv("COLORTERM"), "truecolor") && theme != "auto" && theme != "" {
-		formatterName = "terminal16m"
-	}
-	it, err := lexer.Tokenise(nil, command)
-	if err != nil {
-		return command
-	}
-	var buf bytes.Buffer
-	if err := formatters.Get(formatterName).Format(&buf, styles.Get(styleName), it); err != nil {
-		return command
-	}
-	return strings.TrimRight(buf.String(), "\n")
+	return highlight(command, sh, u.style)
 }
 
 // indent prefixes every line.
