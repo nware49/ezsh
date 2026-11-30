@@ -175,7 +175,7 @@ func (a *analysis) evalCmd(c *cmd, p *pipeline, stage int) bool {
 	if a.funcs[c.Name] {
 		return true // calls a function defined in the same command; its body was analysed
 	}
-	a.commands[c.Name] = true
+	a.commands[strings.Trim(c.Raw, `"'`)] = true
 
 	r := &rc{a: a, c: c, p: p, stage: stage}
 	matched := false

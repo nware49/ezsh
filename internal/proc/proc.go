@@ -79,3 +79,13 @@ func Descendants(pid int) ([]int, error) {
 	}
 	return out, nil
 }
+
+// KillTree forcibly terminates pid and all of its descendants. Descendants
+// are killed first so they cannot be re-parented and escape.
+func KillTree(pid int) error {
+	desc, _ := Descendants(pid)
+	for i := len(desc) - 1; i >= 0; i-- {
+		_ = Kill(desc[i])
+	}
+	return Kill(pid)
+}
