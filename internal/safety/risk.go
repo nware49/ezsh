@@ -86,8 +86,11 @@ type Assessment struct {
 	// SessionChange is true when the command changes shell state (cd, export,
 	// $env:, set ...) that only persists when run in the user's own shell.
 	SessionChange bool
-	// Commands lists the external command names that would run.
+	// Commands lists the command names that would run (as written).
 	Commands []string
+	// CommandFamilies records which shell dialect each command was found in
+	// (nested code such as powershell -Command "..." has its own dialect).
+	CommandFamilies map[string]env.Family
 	// Note explains analysis limits (e.g. a parse problem).
 	Note string
 }

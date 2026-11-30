@@ -90,7 +90,15 @@ func (v *Validator) Validate(ctx context.Context, command string) Report {
 	rep.Issues = append(rep.Issues, v.Availability(rep.Assessment)...)
 	if ph := FindPlaceholder(command, v.Env.Shell.Name); ph != "" {
 		rep.Placeholder = ph
-		rep.Issues = append(rep.Issues, Issue{Warning, "placeholder", fmt.Sprintf("contains the placeholder %s — edit it before running", ph)})
+		// A placeholder such as <PID> usually also breaks the syntax; report
+		// the real cause instead of a confusing parser message.
+		kept := rep.Issues[:0]
+		for _, i := range rep.Issues {
+			if i.Code != "syntax" {
+				kept = append(kept, i)
+			}
+		}
+		rep.Issues = append(kept, Issue{Error, "placeholder", fmt.Sprintf("contains the placeholder %s instead of a real value — compute it in the command, or ask which value to use", ph)})
 	}
 	if rep.Assessment.SessionChange && v.Env.Integration == "" {
 		rep.Issues = append(rep.Issues, Issue{Warning, "session-state",
@@ -213,7 +221,9 @@ func (v *Validator) Compat(command string) []Issue {
 			}
 		}
 	case env.FamilyCmd:
-		if psEnvRe.MatchString(command) || strings.Contains(command, "$_") {
+		lc := strings.ToLower(command)
+		callsPS := strings.Contains(lc, "powershell") || strings.Contains(lc, "pwsh")
+		if !callsPS && (psEnvRe.MatchString(command) || strings.Contains(command, "$_")) {
 			add(Error, "ps-syntax", "contains PowerShell syntax ($env: / $_) that Command Prompt does not understand")
 		}
 		if strings.Contains(command, "%%") && regexp.MustCompile(`%%[A-Za-z]`).MatchString(command) {
@@ -222,7 +232,7 @@ func (v *Validator) Compat(command string) []Issue {
 		if devNullRe.MatchString(command) {
 			add(Error, "devnull", "/dev/null does not exist in Command Prompt; redirect to nul")
 		}
-		if strings.Contains(command, "$(") {
+		if strings.Contains(command, "$(") && !callsPS {
 			add(Error, "posix-subst", "$(...) command substitution does not exist in Command Prompt")
 		}
 		for _, w := range strings.Fields(command) {
@@ -232,7 +242,9 @@ func (v *Validator) Compat(command string) []Issue {
 			}
 		}
 	default: // POSIX and fish
-		if psEnvRe.MatchString(command) {
+		lc := strings.ToLower(command)
+		callsPS := strings.Contains(lc, "powershell") || strings.Contains(lc, "pwsh")
+		if psEnvRe.MatchString(command) && !callsPS {
 			add(Error, "ps-syntax", "$env:NAME is PowerShell syntax; use $NAME")
 		}
 		if cmdVarRe.MatchString(command) && !strings.Contains(command, "date +") && !strings.Contains(command, "printf") && !strings.Contains(command, "strftime") {
@@ -243,6 +255,9 @@ func (v *Validator) Compat(command string) []Issue {
 		}
 		a := Analyze(command, v.ctx())
 		for _, c := range a.Commands {
+			if fam := a.CommandFamilies[c]; fam == env.FamilyPowerShell || fam == env.FamilyCmd {
+				continue // nested code for another shell (pwsh -Command ...)
+			}
 			if psCmdletRe.MatchString(c) {
 				add(Error, "ps-cmdlet", fmt.Sprintf("`%s` is a PowerShell cmdlet, not available in %s", c, sh.DisplayName()))
 				break
@@ -324,7 +339,7 @@ func splitPSStatements(toks []psToken) [][]psToken {
 func (v *Validator) userlandIssues(command string) []Issue {
 	var issues []Issue
 	ul := v.Env.Userland
-	a := &analysis{ctx: v.ctx(), readOnly: true, commands: map[string]bool{}, funcs: map[string]bool{}, seen: map[string]bool{}}
+	a := newAnalysis(v.ctx())
 	a.parse(command, v.Env.Shell.Name.Family(), v.Env.Shell.Name, 0)
 	for _, p := range a.pipes {
 		for _, c := range p.Stages {
@@ -474,7 +489,11 @@ func (v *Validator) Availability(a Assessment) []Issue {
 		if n == "" || strings.HasPrefix(n, "[") || strings.HasPrefix(name, "./") || strings.HasPrefix(name, ".\\") {
 			continue
 		}
-		switch sh.Family() {
+		fam := sh.Family()
+		if f, ok := a.CommandFamilies[raw]; ok && f != "" {
+			fam = f
+		}
+		switch fam {
 		case env.FamilyPowerShell:
 			if strings.Contains(n, "-") && !strings.Contains(n, ".") || psKeywords[n] || n == "mkdir" || n == "md" || n == "prompt" || n == "help" {
 				continue

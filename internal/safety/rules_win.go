@@ -293,6 +293,14 @@ func windowsRules(r *rc) bool {
 			r.add("security.certs", High, "changes certificate stores")
 		}
 		return true
+	case "forfiles":
+		if code, ok := valueAfterFold(args, "/c", "-c"); ok {
+			code = strings.ReplaceAll(strings.Trim(code, `"`), "@", "")
+			r.a.nested(code, env.FamilyCmd, 0)
+			r.ro, r.added = true, true
+			return true
+		}
+		return r.readOnly() // without /c it only lists files
 	case "bitsadmin":
 		r.add("network.download", High, "downloads or uploads files in the background")
 		return true
@@ -411,6 +419,17 @@ func windowsRules(r *rc) bool {
 		return r.readOnly()
 	}
 	return false
+}
+
+func valueAfterFold(args []string, flags ...string) (string, bool) {
+	for i, a := range args {
+		for _, f := range flags {
+			if strings.EqualFold(a, f) && i+1 < len(args) {
+				return args[i+1], true
+			}
+		}
+	}
+	return "", false
 }
 
 // cmdExeRule analyses `cmd /c "..."` invocations.

@@ -46,7 +46,7 @@ type analysis struct {
 	findings []Finding
 	readOnly bool
 	session  bool
-	commands map[string]bool
+	commands map[string]env.Family
 	funcs    map[string]bool
 	notes    []string
 	seen     map[string]bool
@@ -57,7 +57,7 @@ type analysis struct {
 
 // Analyze classifies a command for the given context using rules only.
 func Analyze(command string, ctx Context) Assessment {
-	a := &analysis{ctx: ctx, readOnly: true, commands: map[string]bool{}, funcs: map[string]bool{}, seen: map[string]bool{}}
+	a := newAnalysis(ctx)
 	command = strings.TrimSpace(command)
 	if command == "" {
 		return Assessment{ReadOnly: true}
@@ -65,11 +65,17 @@ func Analyze(command string, ctx Context) Assessment {
 	a.parse(command, ctx.Shell.Family(), ctx.Shell, 0)
 	a.evaluate()
 	res := Assessment{Findings: a.findings, ReadOnly: a.readOnly, SessionChange: a.session, Note: strings.Join(a.notes, "; ")}
-	for c := range a.commands {
+	res.CommandFamilies = map[string]env.Family{}
+	for c, fam := range a.commands {
 		res.Commands = append(res.Commands, c)
+		res.CommandFamilies[c] = fam
 	}
 	res.finish()
 	return res
+}
+
+func newAnalysis(ctx Context) *analysis {
+	return &analysis{ctx: ctx, readOnly: true, commands: map[string]env.Family{}, funcs: map[string]bool{}, seen: map[string]bool{}}
 }
 
 // parse dispatches to the parser for the shell family and records pipelines.
@@ -175,7 +181,7 @@ func (a *analysis) evalCmd(c *cmd, p *pipeline, stage int) bool {
 	if a.funcs[c.Name] {
 		return true // calls a function defined in the same command; its body was analysed
 	}
-	a.commands[strings.Trim(c.Raw, `"'`)] = true
+	a.commands[strings.Trim(c.Raw, `"'`)] = c.Family
 
 	r := &rc{a: a, c: c, p: p, stage: stage}
 	matched := false

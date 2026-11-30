@@ -1,6 +1,7 @@
 package safety
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/nware49/ezsh/internal/env"
@@ -426,6 +427,8 @@ func (l *psLexer) redirect() {
 
 // --- statement assembly ------------------------------------------------------------
 
+var psNumberRe = regexp.MustCompile(`(?i)^[-+]?(\d+(\.\d+)?|0x[0-9a-f]+)(kb|mb|gb|tb|pb|l|d)?$`)
+
 var psKeywords = map[string]bool{
 	"if": true, "elseif": true, "else": true, "foreach": true, "for": true, "while": true, "do": true, "until": true,
 	"switch": true, "try": true, "catch": true, "finally": true, "trap": true, "begin": true, "process": true,
@@ -530,6 +533,10 @@ func psStage(a *analysis, toks []psToken, depth int) *cmd {
 	}
 
 	first := toks[i]
+	if first.kind == psWord && (psNumberRe.MatchString(first.val) || strings.HasPrefix(first.val, ".") && len(first.val) > 1 && isIdentStart(first.val[1])) {
+		// a literal or member access used as an expression: (-1), .Count
+		return &cmd{Family: env.FamilyPowerShell, Text: c.Text, Subst: c.Subst, Raw: first.val}
+	}
 	switch first.kind {
 	case psCall, psWord:
 		if first.kind == psCall || first.kind == psWord && first.val == "." && len(toks) > 1 {
@@ -645,6 +652,8 @@ func psStaticCall(a *analysis, t psToken, c *cmd) {
 		a.add("ps.secret.reveal", High, "reveals the plain text of a secure string (password)", c.Text)
 	case strings.Contains(v, "convert]::frombase64string"):
 		a.add("ps.static.base64", Medium, "decodes base64 data", c.Text)
+	case psHarmlessStatic(v):
+		// [math]::Round, [IO.Path]::Combine, [datetime]::Now ...
 	default:
 		if strings.Contains(v, "::") {
 			// Static property reads ([Environment]::OSVersion) are harmless;
@@ -654,6 +663,35 @@ func psStaticCall(a *analysis, t psToken, c *cmd) {
 			}
 		}
 	}
+}
+
+// psHarmlessStatic reports read-only static members of common .NET types.
+func psHarmlessStatic(v string) bool {
+	typ, member, ok := strings.Cut(strings.TrimPrefix(v, "["), "]::")
+	if !ok {
+		return false
+	}
+	typ = strings.TrimPrefix(typ, "system.")
+	switch typ {
+	case "math", "string", "int", "int32", "int64", "long", "double", "decimal", "datetime", "timespan", "char", "regex",
+		"version", "guid", "bitconverter", "text.encoding", "uri", "net.ipaddress", "ipaddress", "io.path", "convert",
+		"datetimeoffset", "globalization.cultureinfo", "runtime.interopservices.runtimeinformation", "array", "linq.enumerable":
+		return typ != "convert" || strings.HasPrefix(member, "to")
+	case "environment":
+		for _, m := range []string{"getfolderpath", "getenvironmentvariable(", "expandenvironmentvariables", "osversion", "machinename",
+			"username", "processorcount", "is64bit", "newline", "currentdirectory", "version", "tickcount", "getcommandlineargs"} {
+			if strings.HasPrefix(member, m) {
+				return true
+			}
+		}
+	case "io.file", "io.directory":
+		for _, m := range []string{"exists", "readall", "getlastwritetime", "getcreationtime", "getfiles", "getdirectories", "enumerate"} {
+			if strings.HasPrefix(member, m) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // psAliases maps PowerShell aliases to cmdlets. Entries marked windowsOnly

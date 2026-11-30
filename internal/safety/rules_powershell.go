@@ -55,6 +55,16 @@ func powershellRules(r *rc) bool {
 			}
 		}
 		if c.FromStdin || len(targets) == 0 && r.stage > 0 {
+			if r.p != nil && r.stage > 0 {
+				prev := r.p.Stages[r.stage-1]
+				for i := r.stage - 1; i >= 0 && (prev.Name == "where-object" || prev.Name == "select-object" || prev.Name == "sort-object"); i-- {
+					prev = r.p.Stages[i]
+				}
+				if prev.Name == "get-childitem" && psParam(prev.Args, "recurse") {
+					r.add("delete.recursive", High, "deletes every matching item in all subdirectories")
+					return true
+				}
+			}
 			if recurse {
 				r.add("delete.recursive", High, "recursively deletes the items piped into it")
 			} else {
