@@ -1,0 +1,22 @@
+{
+  "probe": {
+    "os": "linux", "parent": 300, "cwd": "/home/dev", "home": "/home/dev",
+    "env": {"WSL_DISTRO_NAME": "Ubuntu", "WSL_INTEROP": "/run/WSL/12_interop", "WT_SESSION": "abc", "WSLENV": "WT_SESSION:WT_PROFILE_ID::"},
+    "files": {
+      "/proc/sys/kernel/osrelease": "5.15.167.4-microsoft-standard-WSL2\n",
+      "/etc/os-release": "PRETTY_NAME=\"Ubuntu 22.04.5 LTS\"\nVERSION_ID=\"22.04\"\nID=ubuntu\nID_LIKE=debian\n"
+    },
+    "procs": [{"PID": 300, "PPID": 299, "Name": "bash", "Exe": "/usr/bin/bash"}, {"PID": 299, "PPID": 1, "Name": "Relay(300)"}],
+    "path": [
+      {"dir": "/usr/bin", "files": ["bash", "git", "ls", "curl"]},
+      {"dir": "/mnt/c/WINDOWS/system32", "files": ["cmd.exe", "clip.exe"]},
+      {"dir": "/mnt/c/Users/dev/AppData/Local/Programs/Microsoft VS Code/bin", "files": ["code"]}
+    ],
+    "commands": {"bash --version": "GNU bash, version 5.1.16(1)-release (x86_64-pc-linux-gnu)"}
+  },
+  "expect": {
+    "shell": "bash", "version": "5.1.16", "os_name": "Ubuntu 22.04.5 LTS", "wsl_version": 2, "wsl_interop": true,
+    "wsl_distro": "Ubuntu", "terminal": "windows_terminal", "userland": "gnu", "path_style": "posix",
+    "utilities_include": ["git", "curl"], "utilities_exclude": ["code", "clip"]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "probe": {
+    "os": "linux", "parent": 12,
+    "files": {"/etc/os-release": "NAME=\"Alpine Linux\"\nID=alpine\nVERSION_ID=3.20.3\nPRETTY_NAME=\"Alpine Linux v3.20\"\n"},
+    "procs": [{"PID": 12, "PPID": 1, "Name": "ash", "Exe": "/bin/busybox"}],
+    "path": [{"dir": "/bin", "files": ["busybox", "ls", "sh"]}],
+    "symlinks": {"/bin/ls": "/bin/busybox"}
+  },
+  "expect": {"shell": "sh", "variant": "ash", "userland": "busybox", "os_name": "Alpine Linux v3.20"}
+}

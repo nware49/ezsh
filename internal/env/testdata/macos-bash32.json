@@ -1,0 +1,9 @@
+{
+  "probe": {
+    "os": "darwin", "parent": 501, "env": {"TERM_PROGRAM": "iTerm.app"},
+    "procs": [{"PID": 501, "PPID": 499, "Name": "bash"}],
+    "path": [{"dir": "/bin", "files": ["bash"]}],
+    "commands": {"sw_vers -productVersion": "14.6.1", "bash --version": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin23)"}
+  },
+  "expect": {"shell": "bash", "version": "3.2.57", "terminal": "iterm2", "userland": "bsd", "caps": {"associative_arrays": false, "mapfile": false}}
+}

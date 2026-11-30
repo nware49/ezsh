@@ -1,0 +1,24 @@
+{
+  "probe": {
+    "os": "windows", "parent": 50, "cwd": "C:\\Users\\dev\\Projects", "home": "C:\\Users\\dev",
+    "win_version": [10, 0, 19045],
+    "env": {"PSModulePath": "C:\\Users\\dev\\Documents\\WindowsPowerShell\\Modules;C:\\Program Files\\WindowsPowerShell\\Modules", "ComSpec": "C:\\WINDOWS\\system32\\cmd.exe"},
+    "procs": [
+      {"PID": 50, "PPID": 10, "Name": "powershell.exe", "Exe": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"},
+      {"PID": 10, "PPID": 4, "Name": "explorer.exe", "Exe": "C:\\WINDOWS\\explorer.exe"}
+    ],
+    "path": [
+      {"dir": "C:\\WINDOWS\\system32", "files": ["cmd.exe", "clip.exe", "notepad.exe", "where.exe"]},
+      {"dir": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0", "files": ["powershell.exe"]},
+      {"dir": "C:\\Program Files\\Git\\cmd", "files": ["git.exe", "gitk.exe"]},
+      {"dir": "C:\\Users\\dev\\AppData\\Local\\Microsoft\\WindowsApps", "files": ["winget.exe", "python.exe"]}
+    ],
+    "commands": {"powershell -NoLogo -NoProfile -NonInteractive -Command $PSVersionTable.PSVersion.ToString()": "5.1.19041.4648"}
+  },
+  "expect": {
+    "shell": "powershell", "version": "5.1.19041.4648", "detected_by": "process", "family": "powershell",
+    "os_family": "windows", "os_name": "Windows 10", "terminal": "conhost", "userland": "windows", "path_style": "windows",
+    "utilities_include": ["git", "winget", "python", "clip"],
+    "caps": {"pipeline_chain_operators": false, "curl_is_alias_for_invoke_webrequest": true}
+  }
+}

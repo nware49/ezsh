@@ -1,0 +1,9 @@
+{
+  "probe": {
+    "os": "linux", "parent": 700, "env": {"TMUX": "/tmp/tmux-1000/default,1,0", "TERM_PROGRAM": "tmux"},
+    "files": {"/proc/sys/kernel/osrelease": "6.10.0-arch1-1", "/etc/os-release": "NAME=\"Arch Linux\"\nPRETTY_NAME=\"Arch Linux\"\nID=arch\n"},
+    "procs": [{"PID": 700, "PPID": 650, "Name": "fish", "Exe": "/usr/bin/fish"}, {"PID": 650, "PPID": 1, "Name": "tmux: server"}],
+    "commands": {"fish --version": "fish, version 3.7.1"}
+  },
+  "expect": {"shell": "fish", "version": "3.7.1", "family": "fish", "multiplexer": "tmux", "terminal": "", "os_name": "Arch Linux", "caps": {"dollar_paren_substitution": true}}
+}

@@ -1,0 +1,10 @@
+{
+  "probe": {
+    "os": "linux", "parent": 9,
+    "env": {"WSL_DISTRO_NAME": "Ubuntu-20.04"},
+    "files": {"/proc/sys/kernel/osrelease": "4.4.0-19041-Microsoft\n", "/etc/os-release": "PRETTY_NAME=\"Ubuntu 20.04.6 LTS\"\nVERSION_ID=\"20.04\"\nID=ubuntu\n"},
+    "procs": [{"PID": 9, "PPID": 8, "Name": "bash", "Exe": "/bin/bash"}],
+    "commands": {"bash --version": "GNU bash, version 5.0.17(1)-release (x86_64-pc-linux-gnu)"}
+  },
+  "expect": {"shell": "bash", "version": "5.0.17", "wsl_version": 1, "wsl_interop": false, "wsl_distro": "Ubuntu-20.04"}
+}

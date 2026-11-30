@@ -1,0 +1,14 @@
+{
+  "probe": {
+    "os": "windows", "parent": 70, "cwd": "C:\\src", "win_version": [10, 0, 26100],
+    "env": {"WT_SESSION": "abc", "PROMPT": "$P$G", "ComSpec": "C:\\WINDOWS\\system32\\cmd.exe"},
+    "procs": [
+      {"PID": 70, "PPID": 55, "Name": "cmd.exe", "Exe": "C:\\WINDOWS\\system32\\cmd.exe"},
+      {"PID": 55, "PPID": 10, "Name": "WindowsTerminal.exe"}
+    ]
+  },
+  "expect": {
+    "shell": "cmd", "version": "10.0.26100", "detected_by": "process", "family": "cmd",
+    "os_name": "Windows 11", "terminal": "windows_terminal", "path_style": "windows", "ran_empty": true
+  }
+}

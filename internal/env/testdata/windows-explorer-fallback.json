@@ -1,0 +1,8 @@
+{
+  "probe": {
+    "os": "windows", "parent": 10, "win_version": [10, 0, 19045],
+    "env": {"PSModulePath": "C:\\Users\\dev\\Documents\\WindowsPowerShell\\Modules;C:\\Program Files\\WindowsPowerShell\\Modules"},
+    "procs": [{"PID": 10, "PPID": 4, "Name": "explorer.exe"}]
+  },
+  "expect": {"shell": "powershell", "version": "5.1", "detected_by": "environment"}
+}

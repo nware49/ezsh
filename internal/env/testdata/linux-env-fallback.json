@@ -1,0 +1,4 @@
+{
+  "probe": {"os": "linux", "parent": 999, "env": {"SHELL": "/usr/bin/zsh"}, "commands": {"zsh --version": "zsh 5.9"}},
+  "expect": {"shell": "zsh", "detected_by": "environment", "version": "5.9"}
+}
