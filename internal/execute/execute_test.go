@@ -62,10 +62,14 @@ func TestRunPOSIXShells(t *testing.T) {
 func TestRunPreservesCwdAndEnv(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("EZSH_TEST_VAR", "from-parent")
-	_, out := run(t, env.Bash, `pwd; echo "$EZSH_TEST_VAR"`, Options{Dir: dir})
+	sh, command := env.Bash, `pwd -P; echo "$EZSH_TEST_VAR"`
+	if runtime.GOOS == "windows" {
+		sh, command = env.Cmd, `cd & echo %EZSH_TEST_VAR%`
+	}
+	_, out := run(t, sh, command, Options{Dir: dir})
 	real, _ := filepath.EvalSymlinks(dir)
-	if !strings.Contains(out, real) && !strings.Contains(out, dir) {
-		t.Errorf("cwd not preserved: %q", out)
+	if !strings.Contains(strings.ToLower(out), strings.ToLower(real)) && !strings.Contains(strings.ToLower(out), strings.ToLower(dir)) {
+		t.Errorf("cwd not preserved (want %s): %q", dir, out)
 	}
 	if !strings.Contains(out, "from-parent") {
 		t.Errorf("env not inherited: %q", out)

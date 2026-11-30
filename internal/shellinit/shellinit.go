@@ -53,7 +53,9 @@ func Generate(shell string, o Options) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	s := string(b)
+	// Normalise line endings: a Windows checkout may have converted the
+	// templates to CRLF, which would break Bash/zsh/fish.
+	s := strings.ReplaceAll(string(b), "\r\n", "\n")
 	key, err := ParseKey(o.Key)
 	if err != nil {
 		return "", err

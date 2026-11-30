@@ -46,15 +46,19 @@ jobs:
 
       - name: Build
         shell: bash
-        run: go build -trimpath -o dist/ezsh$([ "$RUNNER_OS" = Windows ] && echo .exe) ./cmd/ezsh
+        run: |
+          ext=""; if [ "$RUNNER_OS" = Windows ]; then ext=.exe; fi
+          go build -trimpath -o "dist/ezsh$ext" ./cmd/ezsh
 
       - name: Smoke test
         shell: bash
         run: |
-          bin=dist/ezsh$([ "$RUNNER_OS" = Windows ] && echo .exe)
+          ext=""; if [ "$RUNNER_OS" = Windows ]; then ext=.exe; fi
+          bin="dist/ezsh$ext"
           $bin --version
           $bin env
-          $bin check --shell bash 'rm -rf /' || test $? -eq 3
+          rc=0; $bin check --shell bash 'rm -rf /' || rc=$?
+          test "$rc" -eq 3
           $bin init bash >/dev/null
           $bin init powershell >/dev/null
 
