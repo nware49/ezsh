@@ -1,7 +1,8 @@
 # ezsh — Architecture Proposal
 
-Status: **proposal, awaiting approval** (Phase 1 deliverable)
-Date: 2026-11-30
+Status: **implemented** — the proposal was approved on 2026-11-30 and built as
+described. Differences between the plan and the result are listed in
+[§13](#13-implementation-status).
 
 ezsh turns a natural-language request into a command for the shell you are
 actually running. It shows the command, explains it, rates its risk, and runs it
@@ -54,10 +55,8 @@ Each one is justified; there is no CLI framework or TUI framework.
 |---|---|
 | `mvdan.cc/sh/v3` | Parse Bash, sh and zsh for risk analysis and syntax checks |
 | `github.com/ergochat/readline` | Line editor: history, Ctrl-R search, prefilled editing (`ReadLineWithDefault`), Windows support. Actively maintained fork of `chzyer/readline` |
-| `github.com/alecthomas/chroma/v2` | Syntax highlighting (has Bash, PowerShell, Batch and fish lexers) |
 | `github.com/pelletier/go-toml/v2` | Config file |
 | `golang.org/x/term`, `golang.org/x/sys` | Raw-mode single-key menus, TTY detection, Windows APIs |
-| `github.com/atotto/clipboard` | Clipboard on Windows, macOS and X11/Wayland. ezsh adds `clip.exe` for WSL and OSC 52 as a fallback for SSH |
 
 Subcommands use a small dispatcher on the standard `flag` package. ezsh has
 about six subcommands, so cobra would add weight without benefit.
@@ -347,7 +346,7 @@ can warn about elevated sessions).
   "wsl": null,
   "distro": null,
   "userland": "windows",
-  "cwd": "C:\\Users\\Nathan\\Projects",
+  "cwd": "C:\\Users\\dev\\Projects",
   "path_style": "windows",
   "is_elevated": false,
   "utilities": ["git", "docker", "python", "node", "winget"]
@@ -591,7 +590,7 @@ That is the most native experience, and execution stays in your hands.
 ## 8. Terminal experience
 
 ```
-PS C:\Users\Nathan\Projects> ezsh
+PS C:\Users\dev\Projects> ezsh
 ezsh · pwsh 7.5 · Windows 11 · ollama/gpt-oss:20b
 ❯ find all files larger than 100MB
 ⠼ generating… (gpt-oss:20b, thinking)
@@ -772,3 +771,61 @@ Each value can also be overridden by an environment variable:
 | **5. Platform and UX** | `ezsh init` for Bash, zsh, fish, PowerShell and CMD (handoff plus key binding widgets); macOS (sysctl process walk, BSD userland); fish; history and refinement polish; `ezsh doctor`; README with Windows, WSL and Linux examples; user guide; developer docs; GitHub Actions CI matrix; release build script | CI green on all three OSes; documentation complete |
 
 Each phase lands as its own commit(s) on `claude/ezsh-nlp-shell-commands-15pcd5`.
+
+---
+
+## 13. Implementation status
+
+All five phases are done. These are the places where the result differs from
+the plan above, and the limits that remain.
+
+**Changes from the plan:**
+
+- **No chroma, no atotto/clipboard.**
+  - Highlighting uses a small built-in, shell-aware highlighter in the 16 ANSI
+    colors, so it follows the terminal's light or dark theme. Removing chroma
+    cut startup from about 19 ms to about 4 ms (`ezsh init` runs in every new
+    shell) and the binary from about 13 MB to under 9 MB.
+  - The clipboard uses the Win32 API directly; `clip.exe` (UTF-16) on WSL;
+    `pbcopy`, `wl-copy`, `xclip` or `xsel` elsewhere; and OSC 52 as the
+    fallback.
+- **Typed `yes` for HIGH/CRITICAL** is the policy value `type`.
+  `safety.critical` cannot be set to `confirm`.
+- **Placeholders** (`<PID>`, `/path/to/...`) are a repairable validation
+  error, and ezsh will not run a command until they're edited out.
+- **Conversation continuity is per terminal.** It's keyed by the shell's
+  process ID, with a 30-minute TTL, and stores requests and commands only.
+  Follow-ups therefore work across separate `ezsh` invocations, not just
+  inside the REPL.
+- **REPL resume after integrated execution.** The shell wrapper restarts
+  ezsh with `--resume --last-exit N`, so an interactive session survives
+  commands that ran in the user's own shell (Bash, zsh, fish, PowerShell).
+- **`ezsh check`** analyses any command without a model and exits with the
+  risk level.
+- **The model corpus** is JSON (`testdata/corpus/corpus.json`), not YAML, to
+  avoid a dependency. The live evaluation is
+  `go test -tags live ./internal/eval`.
+
+**Known limits:**
+
+- **CMD:**
+  - There is no automatic REPL resume after a handed-off command (doskey
+    macros can't loop); run `ezsh` again and the conversation continues.
+  - There is no key-binding widget, because `cmd.exe` has no line-editor
+    hooks.
+- **PowerShell and fish integration:** new variables created by a handed-off
+  command are scoped to the wrapper function (§7.3). The key binding has no
+  such limit.
+- **Codex** model listing depends on the app-server interface, which Codex
+  marks experimental; it falls back to `codex.models`. Generation uses the
+  documented `codex exec`.
+- **Not verified on real hardware during development:**
+  - Ollama with real models: provider tests use faithful fakes. Run the live
+    evaluation on your machine to measure real model quality.
+  - The Windows-specific code paths (process tree, console, clipboard,
+    registry, `cmd.exe` quoting, PowerShell encoding, PowerShell parser
+    checks) run on the GitHub Actions Windows runner, not on a
+    developer's desktop.
+- **No sandbox.** Safety analysis is text-based; deliberate obfuscation can
+  defeat it. That is why LOW requires positive evidence and every command
+  needs explicit approval.

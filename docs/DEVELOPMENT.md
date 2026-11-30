@@ -1,0 +1,181 @@
+# Developing ezsh
+
+## Layout
+
+```
+cmd/ezsh/                 entry point (calls cli.Main)
+internal/
+  cli/                    UI, REPL, one-shot/print/widget modes, review menu,
+                          subcommands, clipboard, highlighter
+  env/                    environment detection behind a mockable Probe;
+                          testdata/*.json platform fixtures
+  proc/                   cross-platform process inspection and tree killing
+  config/                 TOML config, defaults (default.toml), validation, set/get
+  provider/               Provider interface, typed errors, registry
+    ollama/  codex/  openai/
+  schema/                 response JSON Schema and lenient parser
+  prompt/                 system prompt and shell rules, message building
+  conversation/           bounded history and per-terminal persistence
+  engine/                 generate → parse → validate → repair → classify
+  safety/                 risk analysis and validation (see below)
+  execute/                run through the detected shell; handoff files
+  shellinit/              `ezsh init` scripts (scripts/*) and key bindings
+  eval/                   corpus loader, offline corpus test, live model evaluation
+testdata/corpus/          natural-language requests with correct commands per shell
+docs/                     architecture, user guide, this file
+```
+
+Dependencies are deliberately few:
+
+| Module | Purpose |
+|---|---|
+| `mvdan.cc/sh/v3` | Bash/sh/zsh parser |
+| `github.com/ergochat/readline` | Line editor |
+| `github.com/pelletier/go-toml/v2` | Config file |
+| `golang.org/x/sys`, `golang.org/x/term` | OS APIs and raw terminal mode |
+
+## Building
+
+```bash
+go build ./cmd/ezsh          # or: make build / ./scripts/install.sh / scripts\build.ps1
+make cross                   # all six release targets into dist/
+```
+
+- **Go version:** 1.26+. An older `go` downloads the right toolchain
+  automatically (`GOTOOLCHAIN=auto`).
+- **Version string:** set at build time with
+  `-ldflags "-X github.com/nware49/ezsh/internal/cli.Version=v1.2.3"`.
+  Without it, ezsh reports `dev+<commit>`.
+
+## Testing
+
+```bash
+go test ./...                # everything below except the live evaluation
+go vet ./...
+GOOS=windows go vet ./...    # Windows-only files compile-checked from any OS
+GOOS=darwin go vet ./...
+```
+
+| Suite | What it covers |
+|---|---|
+| `internal/env` | 17 JSON fixtures of complete machines: Windows PowerShell 5.1 under conhost, PowerShell 7 under Windows Terminal, CMD, PowerShell started via `npx`, Explorer fallback, Git Bash, Ubuntu, WSL1, WSL2, macOS zsh and Bash 3.2, fish in tmux, `sudo` wrappers, Alpine/BusyBox, overrides, environment fallback. Add a case by dropping a JSON file into `internal/env/testdata/`. |
+| `internal/safety` | ~250 risk cases across Bash, zsh, fish, PowerShell 7/5.1 and CMD. Covers: proof that a model saying "low" can't lower the result; session-change detection; compatibility checks (alias flags, PS 5.1 `&&`, GNU vs BSD, Bash 3.2, fish, POSIX sh); placeholders; availability; native syntax checks via the real `bash`/`zsh`/`fish` when installed. |
+| `internal/eval` (offline) | Every command in `testdata/corpus/corpus.json` (36 requests × up to 6 shells = 214 commands) must pass validation for its shell and get the expected risk. On Windows CI the PowerShell commands are also checked by PowerShell's own parser. |
+| `internal/provider/*` | `httptest` fakes of the Ollama and OpenAI APIs. The test binary doubles as a fake `codex` executable (see `TestMain` in `codex_test.go`), covering signed-out, rate-limited, bad model, timeout, older CLI and app-server JSON-RPC. |
+| `internal/execute` | Real execution through every installed shell: exit codes, cwd and environment inheritance, timeouts killing the whole process tree. On Windows: CMD quoting, PowerShell `-EncodedCommand` and exit-code propagation. |
+| `internal/shellinit` | Runs the generated Bash/zsh/fish integration in real shells and verifies that `cd` and variables persist in the calling shell, the REPL resumes, and no temporary files are left behind. |
+| `internal/cli` | End-to-end runs of `Main` against a fake Ollama: print mode, execution through every installed shell, typed `yes` for HIGH risk, block policy, placeholders, integration handoff, `check` exit codes. |
+
+CI (`.github/workflows/ci.yml`) runs all of this on Ubuntu (with zsh and
+fish), Windows (PowerShell 5.1, PowerShell 7, CMD, Git Bash) and macOS. It
+also cross-compiles every release target.
+
+### Live model evaluation
+
+The opt-in live evaluation sends each corpus request to a real model for each
+shell environment. It scores four things:
+
+- whether the model produced a command;
+- whether the command passes validation;
+- whether it contains the expected parts;
+- whether its final risk is at least the expected level.
+
+```bash
+EZSH_EVAL_PROVIDER=ollama EZSH_EVAL_MODEL=gpt-oss:20b \
+  go test -tags live -run Live -v -timeout 2h ./internal/eval
+
+# narrow it down:
+EZSH_EVAL_SHELLS=pwsh,cmd EZSH_EVAL_CASES=kill-port,find-python ...
+# other providers:
+EZSH_EVAL_PROVIDER=codex  EZSH_EVAL_MODEL=<model or empty> ...
+EZSH_EVAL_PROVIDER=openai EZSH_EVAL_MODEL=gpt-5.5 EZSH_EVAL_OPENAI_BASE_URL=... ...
+```
+
+Use it to compare models, or to check that a prompt change helps.
+
+## How a request flows
+
+1. **`cli`** parses arguments, loads config, and calls `env.Detect`. It
+   registers the providers and builds an `engine.Engine` for the current
+   provider and model.
+2. **`engine.Generate`**:
+   1. `prompt.System` builds the shell-specific instructions, the
+      environment JSON and an example; `prompt.Messages` adds history.
+   2. `provider.Generate` returns raw text, with streaming progress shown by
+      the spinner.
+   3. `schema.Parse` decodes it leniently.
+   4. `safety.Validator.Validate` runs the risk analysis plus compatibility,
+      syntax, placeholder and availability checks.
+   5. On error-level issues or unparseable output, the specific problems are
+      sent back once for a repair.
+   6. The model's risk is combined as `max(rules, model)`.
+3. **`cli.review`** shows the result and waits for a key. Execution goes
+   through the policy gate (`approve`). It then either writes the handoff
+   file (integration) or calls `execute.Run`.
+
+## Adding a provider
+
+1. Create `internal/provider/<name>/` implementing `provider.Provider`:
+   `ID`, `Status`, `ListModels`, `Generate`.
+2. Return typed errors with actionable hints: `provider.ErrUnavailable`,
+   `ErrAuth`, `ErrModelNotFound`, `ErrTimeout`, `ErrBadResponse`, `ErrNoModel`.
+3. Honour `Request.Schema`, using structured output when the backend supports
+   it. Engine-level parsing and repair cover backends that don't.
+4. Register it in `cli/app.go` (`registerProviders`). Add a config section in
+   `config.Config`, `default.toml` (the template test keeps them in sync) and
+   `config.Providers`.
+5. Test it with an `httptest` fake.
+
+## Adding or changing safety rules
+
+- **Where rules live:**
+  - `rules_posix.go`: POSIX utilities and wrappers.
+  - `rules_common.go`: git, docker, kubectl, package managers, read-only
+    allowlists.
+  - `rules_win.go`: CMD built-ins and Windows executables.
+  - `rules_powershell.go`: cmdlets.
+- **Rule functions** receive an `rc` (command, args, pipeline position). They
+  call one of:
+  - `r.add(rule, level, reason)` for findings;
+  - `r.readOnly()` when the command is verified read-only;
+  - `r.inner(args, nil)` to evaluate a wrapped command.
+- **Unknown commands** become MEDIUM automatically. Only add something to a
+  read-only list if it really never modifies anything.
+- **Before committing:** add cases to `safety_test.go`, and run the corpus
+  test to make sure no correct command became a false positive.
+- **Parsers:**
+  - `parse_posix.go` (mvdan.cc/sh AST);
+  - `parse_powershell.go`, `parse_cmd.go`, `parse_fish.go` (tokenizers).
+  - They all produce the same `cmd`/`pipeline` structures, so one rule can
+    serve every shell.
+
+## Adding a shell
+
+1. Add the `env.Shell` constant and update `ParseShell`, `Family` and
+   `Capabilities`. Add a version probe in `shellVersion`.
+2. Add fixtures in `internal/env/testdata/`.
+3. Add shell rules and an example in `prompt/prompt.go`.
+4. Add the execution invocation in `execute.Build`.
+5. Add a parser for the safety analysis, or map the shell to an existing
+   family.
+6. Add an integration script in `shellinit/scripts/`.
+7. Add corpus commands.
+
+## Design notes
+
+- **Providers move text only.** Parsing, validation and repair happen once,
+  in the engine, so every provider behaves the same.
+- **Safety is positive-evidence based.** LOW requires every command to be on
+  a read-only allowlist; computed or opaque code is HIGH. Text analysis is a
+  review aid, not a sandbox.
+- **Execution never goes through an extra shell.**
+  - PowerShell gets `-EncodedCommand` (UTF-16LE base64), avoiding the 5.1
+    quoting bugs.
+  - `cmd.exe` gets an exact command line via `SysProcAttr.CmdLine`.
+  - POSIX shells get `-c`.
+- **Integration uses a handoff file, not stdout.** The binary keeps the
+  terminal for its UI, and the shell function reads the approved command from
+  a private temp file. This avoids every console-encoding issue on Windows.
+- **Ctrl-C** while a command runs is delivered to the command. ezsh catches
+  the signal itself (rather than ignoring it, which children would inherit),
+  survives, and reports the exit status.
