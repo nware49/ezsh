@@ -10,16 +10,24 @@ import (
 )
 
 func TestGenerateAllShells(t *testing.T) {
-	for _, sh := range Shells {
-		s, err := Generate(sh, Options{Bin: "/opt/ez sh/ezsh", Key: "ctrl-g"})
-		if err != nil {
-			t.Fatalf("%s: %v", sh, err)
-		}
-		if strings.Contains(s, "@@") {
-			t.Errorf("%s: unreplaced placeholder:\n%s", sh, s)
-		}
-		if !strings.Contains(s, "ez sh") {
-			t.Errorf("%s: binary path missing", sh)
+	for _, windows := range []bool{false, true} {
+		for _, sh := range Shells {
+			s, err := Generate(sh, Options{Bin: "/opt/ez sh/ezsh", Key: "ctrl-g", Windows: windows})
+			if err != nil {
+				t.Fatalf("%s: %v", sh, err)
+			}
+			if strings.Contains(s, "@@") {
+				t.Errorf("%s: unreplaced placeholder:\n%s", sh, s)
+			}
+			if !strings.Contains(s, "ez sh") {
+				t.Errorf("%s: binary path missing", sh)
+			}
+			if sh == "bash" && strings.Contains(s, "cat ") {
+				t.Errorf("bash must read the handoff file itself, not with cat:\n%s", s)
+			}
+			if (sh == "bash" || sh == "zsh" || sh == "fish") && windows != strings.Contains(s, "/usr/bin/mktemp") {
+				t.Errorf("%s (windows=%v): wrong mktemp:\n%s", sh, windows, s)
+			}
 		}
 	}
 	if _, err := Generate("tcsh", Options{}); err == nil {
@@ -171,5 +179,119 @@ func TestIntegrationNothingApproved(t *testing.T) {
 	out, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "rc=0") {
 		t.Errorf("out=%s err=%v", out, err)
+	}
+}
+
+// foreignTools returns a PATH directory whose mktemp, cat and rm work on a
+// different folder than the shell, as the tools of a second MSYS2 or Cygwin
+// install do: with C:\msys64\usr\bin ahead of Git's own tools on Git Bash's
+// PATH, /tmp/ezsh.X is one file for Bash and ezsh.exe and another for them.
+// Each call is logged to root/calls.
+func foreignTools(t *testing.T) (pathDir, root string) {
+	t.Helper()
+	real := map[string]string{}
+	for _, tool := range []string{"mktemp", "cat", "rm"} {
+		p, err := exec.LookPath(tool)
+		if err != nil {
+			t.Skipf("%s not found", tool)
+		}
+		real[tool] = p
+	}
+	pathDir, root = t.TempDir(), t.TempDir()
+	log := `echo "$(basename "$0") $*" >> "` + root + `/calls"` + "\n"
+	scripts := map[string]string{
+		// Creates the file under root, but answers with the name the shell
+		// asked for, where no file exists.
+		"mktemp": `f=$(` + real["mktemp"] + ` "` + root + `/${1##*/}") || exit 1` + "\n" + `echo "${1%/*}/${f##*/}"`,
+		"cat":    `for f; do ` + real["cat"] + ` "` + root + `/${f##*/}"; done`,
+		"rm":     `for f; do case $f in -*) ;; *) ` + real["rm"] + ` -f "` + root + `/${f##*/}";; esac; done`,
+	}
+	for name, body := range scripts {
+		if err := os.WriteFile(filepath.Join(pathDir, name), []byte("#!/bin/sh\n"+log+body+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return pathDir, root
+}
+
+// TestIntegrationWithForeignToolsOnPATH: the approved command must run even
+// when PATH's mktemp, cat and rm see different files than the shell. In
+// Windows mode the scripts must not use them at all, so nothing is left
+// behind either.
+func TestIntegrationWithForeignToolsOnPATH(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shells only")
+	}
+	for _, windows := range []bool{false, true} {
+		if windows {
+			if _, err := os.Stat("/usr/bin/mktemp"); err != nil {
+				t.Skip("no /usr/bin/mktemp")
+			}
+			if _, err := os.Stat("/usr/bin/rm"); err != nil {
+				t.Skip("no /usr/bin/rm")
+			}
+		}
+		for _, sh := range []string{"bash", "zsh", "fish"} {
+			if _, err := exec.LookPath(sh); err != nil {
+				t.Logf("%s not installed", sh)
+				continue
+			}
+			script, err := Generate(sh, Options{Bin: fakeEzsh(t, false), Key: "none", Windows: windows})
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			initFile := filepath.Join(dir, "init")
+			os.WriteFile(initFile, []byte(script), 0o600)
+			target := filepath.Join(dir, "target")
+			os.Mkdir(target, 0o700)
+			tools, root := foreignTools(t)
+			cmd := exec.Command(sh, "-c", "source "+initFile+"; ezsh go; echo PWD=$PWD")
+			cmd.Env = append(os.Environ(), "FAKE_CMD=cd "+target, "FAKE_LOG="+filepath.Join(dir, "log"),
+				"TMPDIR="+dir, "PATH="+tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+			out, err := cmd.CombinedOutput()
+			realTarget, _ := filepath.EvalSymlinks(target)
+			if err != nil || !strings.Contains(string(out), "PWD="+target) && !strings.Contains(string(out), "PWD="+realTarget) {
+				t.Errorf("%s (windows=%v): command did not run: %v\n%s", sh, windows, err, out)
+			}
+			if !windows {
+				continue
+			}
+			if calls, _ := os.ReadFile(filepath.Join(root, "calls")); len(calls) > 0 {
+				t.Errorf("%s: used tools from PATH: %s", sh, calls)
+			}
+			if left, _ := filepath.Glob(filepath.Join(dir, "ezsh.*")); len(left) > 0 {
+				t.Errorf("%s: temp files left behind: %v", sh, left)
+			}
+		}
+	}
+}
+
+// TestIntegrationUnreadableHandoff: if the handoff file has content but reads
+// back empty, the wrapper must say so and fail, not report success.
+func TestIntegrationUnreadableHandoff(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shells only")
+	}
+	for _, sh := range []string{"bash", "zsh", "fish"} {
+		if _, err := exec.LookPath(sh); err != nil {
+			t.Logf("%s not installed", sh)
+			continue
+		}
+		script, _ := Generate(sh, Options{Bin: fakeEzsh(t, false), Key: "none"})
+		dir := t.TempDir()
+		initFile := filepath.Join(dir, "init")
+		os.WriteFile(initFile, []byte(script), 0o600)
+		probe := "source " + initFile + "; ezsh go; echo rc=$?"
+		if sh == "fish" {
+			probe = "source " + initFile + "; ezsh go; echo rc=$status"
+		}
+		cmd := exec.Command(sh, "-c", probe)
+		// Only a newline: non-empty on disk, empty once read.
+		cmd.Env = append(os.Environ(), "FAKE_CMD=\n", "FAKE_LOG="+filepath.Join(dir, "log"), "TMPDIR="+dir)
+		out, _ := cmd.CombinedOutput()
+		if !strings.Contains(string(out), "could not read the approved command") || !strings.Contains(string(out), "rc=1") {
+			t.Errorf("%s: %s", sh, out)
+		}
 	}
 }

@@ -76,7 +76,7 @@ func cmdInit(opts *Options) int {
 	if sh, _ := env.ParseShell(shell); sh == env.Cmd && (*install || *uninstall) {
 		return cmdInstall(bin, *uninstall)
 	}
-	script, err := shellinit.Generate(shell, shellinit.Options{Bin: bin, Key: k})
+	script, err := shellinit.Generate(shell, shellinit.Options{Bin: bin, Key: k, Windows: runtime.GOOS == "windows"})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ezsh:", err)
 		return 2

@@ -9,20 +9,25 @@ ezsh() {
   local -a __ezsh_resume
   __ezsh_resume=()
   while true; do
-    __ezsh_h="$(mktemp "${TMPDIR:-/tmp}/ezsh.XXXXXX")" || return 1
+    __ezsh_h="$(@@MKTEMP@@ "${TMPDIR:-/tmp}/ezsh.XXXXXX")" || return 1
     "$__ezsh_bin" --integration zsh --shell-version "$ZSH_VERSION" --shell-pid "$$" --handoff "$__ezsh_h" "${__ezsh_resume[@]}" "$@"
     __ezsh_rc=$?
     if [[ ! -s "$__ezsh_h" ]]; then
-      rm -f "$__ezsh_h" "$__ezsh_h.resume"
+      @@RM@@ -f "$__ezsh_h" "$__ezsh_h.resume"
       return $__ezsh_rc
     fi
     __ezsh_c="$(<"$__ezsh_h")"
-    rm -f "$__ezsh_h"
+    @@RM@@ -f "$__ezsh_h"
+    if [[ -z "$__ezsh_c" ]]; then
+      @@RM@@ -f "$__ezsh_h.resume"
+      print -ru2 -- "ezsh: could not read the approved command back from $__ezsh_h; nothing was run"
+      return 1
+    fi
     print -rs -- "$__ezsh_c"
     eval "$__ezsh_c"
     __ezsh_rc=$?
     if [[ -e "$__ezsh_h.resume" ]]; then
-      rm -f "$__ezsh_h.resume"
+      @@RM@@ -f "$__ezsh_h.resume"
       __ezsh_resume=(--resume --last-exit $__ezsh_rc)
       set --
       continue
@@ -35,14 +40,14 @@ ezsh() {
 __ezsh_widget() {
   [[ -n $BUFFER ]] || return
   local __ezsh_h
-  __ezsh_h="$(mktemp "${TMPDIR:-/tmp}/ezsh.XXXXXX")" || return
+  __ezsh_h="$(@@MKTEMP@@ "${TMPDIR:-/tmp}/ezsh.XXXXXX")" || return
   zle -I
   "$__ezsh_bin" --integration zsh --shell-version "$ZSH_VERSION" --shell-pid "$$" --widget --handoff "$__ezsh_h" -- "$BUFFER" </dev/tty >/dev/tty 2>&1
   if [[ -s $__ezsh_h ]]; then
     BUFFER="$(<"$__ezsh_h")"
     CURSOR=${#BUFFER}
   fi
-  rm -f "$__ezsh_h" "$__ezsh_h.resume"
+  @@RM@@ -f "$__ezsh_h" "$__ezsh_h.resume"
   zle reset-prompt
 }
 if [[ -o interactive ]]; then

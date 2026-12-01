@@ -26,6 +26,13 @@ type Options struct {
 	Bin string
 	// Key is the key binding, e.g. "ctrl-g", "alt-e"; "" or "none" disables it.
 	Key string
+	// Windows is set when ezsh is a Windows program, so a Bash, zsh or fish
+	// running the script is Git Bash, MSYS2 or Cygwin. The script then uses
+	// that shell's own /usr/bin/mktemp and /usr/bin/rm: tools from another
+	// MSYS2 or Cygwin install earlier on PATH (C:\msys64\usr\bin in Git
+	// Bash, say) map /tmp to a different folder, so they would create and
+	// delete different files than the shell and ezsh.exe see.
+	Windows bool
 }
 
 // Shells supported by Generate.
@@ -67,6 +74,11 @@ func Generate(shell string, o Options) (string, error) {
 			"@@KEYNAME@@", key.Name, "@@BASHKEY@@", key.Bash(), "@@ZSHKEY@@", key.Zsh(),
 			"@@FISHKEY@@", key.Fish(), "@@PSKEY@@", key.PowerShell()).Replace(s)
 	}
+	mktemp, rm := "command mktemp", "command rm"
+	if o.Windows {
+		mktemp, rm = "/usr/bin/mktemp", "/usr/bin/rm"
+	}
+	s = strings.NewReplacer("@@MKTEMP@@", mktemp, "@@RM@@", rm).Replace(s)
 	var quoted string
 	switch sh {
 	case env.Fish:
