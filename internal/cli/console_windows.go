@@ -27,3 +27,8 @@ func enableVT() bool {
 }
 
 func isWindows() bool { return true }
+
+// discardTypeahead drops unread console input.
+func discardTypeahead(f *os.File) {
+	_ = windows.FlushConsoleInputBuffer(windows.Handle(f.Fd()))
+}

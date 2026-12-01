@@ -791,6 +791,9 @@ the plan above, and the limits that remain.
     fallback.
 - **Typed `yes` for HIGH/CRITICAL** is the policy value `type`.
   `safety.critical` cannot be set to `confirm`.
+- **Enter is the run key** (`e` still works). Keys typed while a command is
+  being generated are discarded before the menu appears, so an early Enter
+  can't run an unseen command; HIGH/CRITICAL still require typing `yes`.
 - **Placeholders** (`<PID>`, `/path/to/...`) are a repairable validation
   error, and ezsh will not run a command until they're edited out.
 - **Conversation continuity is per terminal.** It's keyed by the shell's
