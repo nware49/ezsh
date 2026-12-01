@@ -35,6 +35,26 @@ func TestGenerateAllShells(t *testing.T) {
 	}
 }
 
+func TestSavedScripts(t *testing.T) {
+	for sh, want := range map[string]string{"bash": "init.bash", "zsh": "init.zsh", "fish": "init.fish", "powershell": "init.ps1", "pwsh": "init.ps1"} {
+		if got, err := SavedName(sh); got != want || err != nil {
+			t.Errorf("SavedName(%s) = %q, %v; want %q", sh, got, err, want)
+		}
+	}
+	if _, err := SavedName("cmd"); err == nil {
+		t.Error("cmd has no saved script; --install covers it")
+	}
+	if p, l := SourceLine("pwsh", `C:\Users\it's\ezsh\init.ps1`); p != "$PROFILE" || l != `. 'C:\Users\it''s\ezsh\init.ps1'` {
+		t.Errorf("pwsh: %s %s", p, l)
+	}
+	if p, l := SourceLine("bash", "/home/u/.local/state/ezsh/init.bash"); p != "~/.bashrc" || l != "source '/home/u/.local/state/ezsh/init.bash'" {
+		t.Errorf("bash: %s %s", p, l)
+	}
+	if _, l := SourceLine("fish", "/x/init.fish"); l != "source '/x/init.fish'" {
+		t.Errorf("fish: %s", l)
+	}
+}
+
 func TestKeyBindings(t *testing.T) {
 	k, err := ParseKey("ctrl-g")
 	if err != nil || k.Bash() != `\C-g` || k.Zsh() != "^G" || k.Fish() != `\cg` || k.PowerShell() != "Ctrl+g" {

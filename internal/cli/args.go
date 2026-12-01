@@ -185,7 +185,8 @@ Examples:
   ezsh -p codex "show the 10 largest files here"
 
 Subcommands:
-  init <shell>       print shell integration (bash, zsh, fish, powershell, cmd)
+  init <shell>       print shell integration (bash, zsh, fish, powershell, cmd);
+                     --save writes it to a file for your profile to load
   models             list models for the current provider (--provider, --set NAME)
   env                show the detected environment (--json)
   config             config path | show | edit | init | get KEY | set KEY VALUE | keys

@@ -11,6 +11,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/nware49/ezsh/internal/config"
+	"github.com/nware49/ezsh/internal/shellinit"
 )
 
 // fakeOllama answers chat requests with a canned command chosen by keyword.
@@ -237,5 +240,67 @@ func TestE2EInitScripts(t *testing.T) {
 		if code != 0 || !strings.Contains(out, "ezsh") {
 			t.Errorf("init %s: code=%d", sh, code)
 		}
+	}
+}
+
+func TestE2EInitSave(t *testing.T) {
+	srv := fakeOllama(t, nil)
+	_, printed := runMain(t, srv, "", "init", "bash", "--no-key")
+	code, out := runMain(t, srv, "", "init", "bash", "--no-key", "--save")
+	path := filepath.Join(config.StateDir(), "init.bash") // runMain's state dir for this run
+	saved, err := os.ReadFile(path)
+	if code != 0 || err != nil {
+		t.Fatalf("code=%d err=%v out:\n%s", code, err, out)
+	}
+	// printed also holds the "running from go run" warning (stderr).
+	if !strings.Contains(printed, string(saved)) {
+		t.Errorf("saved script differs from `init bash`:\n%s\n---\n%s", saved, printed)
+	}
+	if _, line := shellinit.SourceLine("bash", path); !strings.Contains(out, line) {
+		t.Errorf("output should show the profile line %q:\n%s", line, out)
+	}
+
+	code, out = runMain(t, srv, "", "init", "powershell", "--save")
+	saved, err = os.ReadFile(filepath.Join(config.StateDir(), "init.ps1"))
+	if code != 0 || err != nil || !strings.HasPrefix(string(saved), "\ufeff# ezsh shell integration") {
+		t.Errorf("powershell: code=%d err=%v start=%q out:\n%s", code, err, saved[:min(len(saved), 40)], out)
+	}
+	if code, _ := runMain(t, srv, "", "init", "cmd", "--save"); code != 2 {
+		t.Errorf("init cmd --save: code=%d, want 2", code)
+	}
+}
+
+// TestE2EInitSavedPowerShellLoads dot-sources a saved script the way $PROFILE
+// does. The path to ezsh.exe is non-ASCII, which Windows PowerShell 5.1 only
+// reads correctly because the file starts with a BOM.
+func TestE2EInitSavedPowerShellLoads(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows only")
+	}
+	bin := "C:\\Users\\J\u00f6rg\\ezsh.exe"
+	script, err := shellinit.Generate("powershell", shellinit.Options{Bin: bin, Key: "ctrl-g", Windows: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "init.ps1")
+	if err := writeFileAtomic(path, savedScript("powershell", script)); err != nil {
+		t.Fatal(err)
+	}
+	_, line := shellinit.SourceLine("powershell", path)
+	check := line + "; if (Get-Command ezsh -CommandType Function) { 'fn-ok' }" +
+		"; if ($global:__EzshBin -eq ('C:\\Users\\J' + [char]0xF6 + 'rg\\ezsh.exe')) { 'bin-ok' }"
+	ran := 0
+	for _, ps := range []string{"powershell", "pwsh"} {
+		if _, err := exec.LookPath(ps); err != nil {
+			continue
+		}
+		ran++
+		out, err := exec.Command(ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", check).CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "fn-ok") || !strings.Contains(string(out), "bin-ok") {
+			t.Errorf("%s: err=%v out:\n%s", ps, err, out)
+		}
+	}
+	if ran == 0 {
+		t.Skip("no PowerShell")
 	}
 }

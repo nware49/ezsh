@@ -515,8 +515,17 @@ documented as a possible future opt-in.
 | Bash | `eval "$(ezsh init bash)"` |
 | zsh | `eval "$(ezsh init zsh)"` |
 | fish | `ezsh init fish \| source` |
-| PowerShell | `Invoke-Expression (& ezsh init powershell \| Out-String)` |
+| PowerShell | `. "$env:LOCALAPPDATA\ezsh\init.ps1"`, a script saved by `ezsh init powershell --save` (or `scripts\build.ps1`) |
 | CMD | `ezsh init cmd --install` registers a `doskey` macro through the `HKCU\Software\Microsoft\Command Processor\AutoRun` key (asks first) |
+
+Running `ezsh init` from the profile starts ezsh in every new shell. That is
+cheap on Linux and macOS, but on Windows antivirus can delay each start of an
+unsigned `ezsh.exe` by seconds. So PowerShell loads a saved script, and
+`--save` works for every shell (Git Bash too). Bash, zsh and fish wrappers
+read the handoff file with shell builtins and, on Windows, call
+`/usr/bin/mktemp` and `/usr/bin/rm` directly. In Git Bash, a second MSYS2 or
+Cygwin install earlier on PATH maps `/tmp` to a different folder, so its
+`cat` would read a different, empty file.
 
 How it works:
 

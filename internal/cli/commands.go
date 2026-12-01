@@ -46,11 +46,12 @@ func cmdInit(opts *Options) int {
 	noKey := fs.Bool("no-key", false, "do not install the key binding")
 	install := fs.Bool("install", false, "cmd: load the macro in every new cmd.exe window (writes HKCU AutoRun)")
 	uninstall := fs.Bool("uninstall", false, "cmd: remove the AutoRun entry")
+	save := fs.Bool("save", false, "write the script to a file for your profile to load, so new shells don't start ezsh")
 	if err := fs.Parse(reorderFlags(opts.Args)); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: ezsh init <bash|zsh|fish|powershell|cmd> [--key ctrl-g|--no-key]")
+		fmt.Fprintln(os.Stderr, "usage: ezsh init <bash|zsh|fish|powershell|cmd> [--key ctrl-g|--no-key] [--save]")
 		return 2
 	}
 	shell := strings.ToLower(fs.Arg(0))
@@ -81,8 +82,66 @@ func cmdInit(opts *Options) int {
 		fmt.Fprintln(os.Stderr, "ezsh:", err)
 		return 2
 	}
+	if *save {
+		return saveInit(shell, script)
+	}
 	fmt.Print(script)
 	return 0
+}
+
+// saveInit writes the integration script to a file that the shell profile
+// loads directly. Running `ezsh init` from the profile starts ezsh in every
+// new shell, which is slow where antivirus scans each launch of ezsh.exe.
+func saveInit(shell, script string) int {
+	name, err := shellinit.SavedName(shell)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "ezsh:", err)
+		return 2
+	}
+	path := filepath.Join(config.StateDir(), name)
+	if err := writeFileAtomic(path, savedScript(shell, script)); err != nil {
+		fmt.Fprintln(os.Stderr, "ezsh: saving the integration script:", err)
+		return 1
+	}
+	profile, line := shellinit.SourceLine(shell, path)
+	fmt.Println("Saved", path)
+	fmt.Printf("Load it from %s with this line, in place of any `ezsh init %s` line:\n", profile, shell)
+	fmt.Println("  " + line)
+	fmt.Printf("Run `ezsh init %s --save` again after you update ezsh or change ui.keybinding.\n", shell)
+	return 0
+}
+
+// savedScript returns the file content for a saved script.
+func savedScript(shell, script string) []byte {
+	if sh, _ := env.ParseShell(shell); sh.Family() == env.FamilyPowerShell {
+		// Windows PowerShell 5.1 reads a script without a BOM in the ANSI
+		// code page, which garbles a non-ASCII path to ezsh.exe.
+		return append([]byte("\ufeff"), script...)
+	}
+	return []byte(script)
+}
+
+// writeFileAtomic replaces path in one step, so a shell starting meanwhile
+// never loads a half-written script.
+func writeFileAtomic(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
 }
 
 // reorderFlags moves flags before positional args so `init bash --key x`
@@ -248,7 +307,7 @@ func (a *App) printEnv(notes bool) {
 	row("shell", shell)
 	row("shell path", e.Shell.Path)
 	row("detected by", e.Shell.DetectedBy)
-	integ := "not active (run `ezsh init " + initName(e.Shell.Name) + "`)"
+	integ := "not active (run `" + initCommand(e.Shell.Name) + "`)"
 	if e.Integration != "" {
 		integ = "active (" + e.Integration + ")"
 	}
@@ -400,7 +459,7 @@ func (a *App) cmdDoctor() int {
 	if a.env.Integration != "" {
 		ok("shell integration: active")
 	} else {
-		warn("shell integration: not active — run `ezsh init " + initName(a.env.Shell.Name) + "` (see README) so commands run in your own session")
+		warn("shell integration: not active — run `" + initCommand(a.env.Shell.Name) + "` (see README) so commands run in your own session")
 	}
 	if a.cfg.Shell.SyntaxCheck {
 		switch a.env.Shell.Name.Family() {

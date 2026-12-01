@@ -195,17 +195,21 @@ func (a *App) banner() {
 	}
 	tip := "Describe what you want to do. /help for commands, Ctrl-D to exit."
 	if a.env.Integration == "" && a.env.Shell.Name != env.Unknown {
-		tip += " Tip: `ezsh init " + initName(a.env.Shell.Name) + "` lets commands run in your own shell session."
+		tip += " Tip: `" + initCommand(a.env.Shell.Name) + "` lets commands run in your own shell session."
 	}
 	u.Printf("%s\n", u.Dim(tip))
 }
 
-func initName(s env.Shell) string {
+// initCommand is the command that sets up integration for a shell, as the
+// README recommends it.
+func initCommand(s env.Shell) string {
 	switch s {
 	case env.Pwsh, env.PowerShell:
-		return "powershell"
+		return "ezsh init powershell --save"
+	case env.Cmd:
+		return "ezsh init cmd --install"
 	}
-	return string(s)
+	return "ezsh init " + string(s)
 }
 
 // slash handles /commands; it returns true to quit.

@@ -11,6 +11,7 @@ package shellinit
 import (
 	"embed"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -89,6 +90,37 @@ func Generate(shell string, o Options) (string, error) {
 		quoted = quotePOSIX(o.Bin)
 	}
 	return strings.ReplaceAll(s, "@@BIN@@", quoted), nil
+}
+
+// SavedName is the file name that `ezsh init <shell> --save` writes, e.g.
+// "init.ps1". Both PowerShell editions share one file.
+func SavedName(shell string) (string, error) {
+	sh, _ := env.ParseShell(shell)
+	switch sh {
+	case env.Bash, env.Zsh, env.Fish:
+		return "init." + string(sh), nil
+	case env.Pwsh, env.PowerShell:
+		return "init.ps1", nil
+	case env.Cmd:
+		return "", fmt.Errorf("cmd needs no saved script: `ezsh init cmd --install` already loads a saved macro file")
+	}
+	return "", fmt.Errorf("unsupported shell %q (supported: %s)", shell, strings.Join(Shells, ", "))
+}
+
+// SourceLine returns the profile file to edit and the line that loads a
+// saved script from path.
+func SourceLine(shell, path string) (profile, line string) {
+	sh, _ := env.ParseShell(shell)
+	switch sh {
+	case env.Pwsh, env.PowerShell:
+		return "$PROFILE", ". " + quotePowerShell(path)
+	case env.Fish:
+		return "~/.config/fish/config.fish", "source " + quoteFish(filepath.ToSlash(path))
+	case env.Zsh:
+		return "~/.zshrc", "source " + quotePOSIX(filepath.ToSlash(path))
+	}
+	// Git Bash also accepts C:/... paths, and they need no backslash escapes.
+	return "~/.bashrc", "source " + quotePOSIX(filepath.ToSlash(path))
 }
 
 func removeBlock(s string) string {
