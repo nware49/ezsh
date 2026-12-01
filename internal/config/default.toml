@@ -1,0 +1,99 @@
+# ezsh configuration
+#
+# Every key is optional; anything you leave out uses the default shown here.
+# Edit with `ezsh config edit`, or set single keys with
+# `ezsh config set ollama.model gpt-oss:20b`.
+
+# Provider used for generation: "ollama", "codex" or "openai".
+provider = "ollama"
+
+[ollama]
+# Ollama server URL. Empty = $OLLAMA_HOST, else http://localhost:11434.
+host = ""
+# Default model. Empty = ezsh asks you to pick from your installed models.
+model = ""
+# How long Ollama keeps the model loaded after a request.
+keep_alive = "10m"
+# Thinking level for thinking-capable models (e.g. gpt-oss):
+# "" = lowest supported (fastest), "low", "medium", "high", "true", "false".
+think = ""
+# Context window to request (0 = model default).
+num_ctx = 8192
+# Maximum wait for the first token, including loading the model into memory.
+load_timeout = "3m0s"
+
+[codex]
+# Codex CLI executable. ezsh runs `codex exec`; Codex handles sign-in itself.
+binary = "codex"
+# Model passed with -m. Empty = Codex's own configured default.
+model = ""
+# Reasoning effort for generation ("low" keeps latency down).
+reasoning_effort = "low"
+# Codex config profile to use (-p). Empty = none.
+profile = ""
+# Fallback model list if `codex app-server` model listing is unavailable.
+models = []
+
+[openai]
+# Any OpenAI-compatible endpoint (OpenAI, OpenRouter, LM Studio, vLLM, ...).
+base_url = "https://api.openai.com/v1"
+# Name of the environment variable holding the API key (never the key itself).
+api_key_env = "OPENAI_API_KEY"
+model = ""
+
+[generation]
+temperature = 0.1
+max_tokens = 1024
+# Overall time limit for one generation request.
+timeout = "4m0s"
+# Automatic correction round-trips when a reply is malformed or uses the
+# wrong shell's syntax.
+max_repairs = 1
+
+[shell]
+# Force a shell instead of detecting it: pwsh, powershell, cmd, bash, zsh, fish, sh.
+override = ""
+# Check generated commands with the shell's own parser (never executes them).
+syntax_check = true
+# Run the shell once to learn its version when no integration supplied it
+# (the result is cached).
+probe_version = true
+
+[execution]
+# Kill a running command after this long; "0s" = no limit.
+timeout = "0s"
+# Load your PowerShell profile when ezsh runs a command itself
+# (not needed with shell integration, which runs in your own session).
+load_profile = false
+
+[safety]
+# What each risk level requires before running:
+#   "confirm" = press E, "type" = type "yes", "block" = never run.
+low = "confirm"
+medium = "confirm"
+high = "type"
+critical = "type"
+# "never" (default) or "low": run commands ezsh's own rules verify as
+# read-only without asking. The model's opinion is never enough.
+auto_execute = "never"
+
+[history]
+# Previous turns sent as context for follow-ups ("now sort those by size").
+turns = 6
+# Keep the conversation for the same shell window between ezsh invocations.
+# Stores requests and commands only - never command output. "0s" disables.
+session_ttl = "30m0s"
+# Save your typed requests for up-arrow recall across sessions.
+save_input = false
+
+[ui]
+# "auto", "always" or "never". NO_COLOR is always respected.
+color = "auto"
+# Key binding installed by `ezsh init` that turns the current line into a command.
+keybinding = "ctrl-g"
+# Syntax-highlighting palette: "auto", "dark" or "light".
+theme = "auto"
+
+[log]
+# "off", "error", "warn", "info" or "debug". Prompts are only logged at "debug".
+level = "warn"

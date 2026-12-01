@@ -1,0 +1,19 @@
+{
+  "probe": {
+    "os": "windows", "parent": 60, "cwd": "C:\\src", "home": "C:\\Users\\dev",
+    "win_version": [10, 0, 26100],
+    "env": {"WT_SESSION": "5c0b6c5e-0000-0000-0000-000000000000"},
+    "procs": [
+      {"PID": 60, "PPID": 55, "Name": "pwsh.exe", "Exe": "C:\\Program Files\\PowerShell\\7\\pwsh.exe"},
+      {"PID": 55, "PPID": 10, "Name": "WindowsTerminal.exe", "Exe": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal\\WindowsTerminal.exe"}
+    ],
+    "path": [{"dir": "C:\\Program Files\\PowerShell\\7", "files": ["pwsh.exe"]}, {"dir": "C:\\Program Files\\Docker\\Docker\\resources\\bin", "files": ["docker.exe"]}],
+    "commands": {"pwsh --version": "PowerShell 7.4.6"}
+  },
+  "expect": {
+    "shell": "pwsh", "version": "7.4.6", "detected_by": "process", "family": "powershell",
+    "os_family": "windows", "os_name": "Windows 11", "terminal": "windows_terminal", "path_style": "windows",
+    "utilities_include": ["docker"],
+    "caps": {"pipeline_chain_operators": true, "ternary_operator": true}
+  }
+}

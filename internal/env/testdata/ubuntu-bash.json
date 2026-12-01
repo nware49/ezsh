@@ -1,0 +1,20 @@
+{
+  "probe": {
+    "os": "linux", "parent": 200, "cwd": "/home/dev/proj", "home": "/home/dev",
+    "env": {"VTE_VERSION": "7600", "SHELL": "/bin/bash"},
+    "files": {
+      "/proc/sys/kernel/osrelease": "6.8.0-45-generic\n",
+      "/etc/os-release": "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nID=ubuntu\nID_LIKE=debian\n"
+    },
+    "procs": [{"PID": 200, "PPID": 150, "Name": "bash", "Exe": "/usr/bin/bash"}, {"PID": 150, "PPID": 1, "Name": "gnome-terminal-"}],
+    "path": [{"dir": "/usr/local/bin", "files": ["uv"]}, {"dir": "/usr/bin", "files": ["bash", "git", "docker", "ls", "lsof", "ss", "python3", "apt"]}],
+    "commands": {"bash --version": "GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu)\nCopyright (C) 2022 Free Software Foundation, Inc."}
+  },
+  "expect": {
+    "shell": "bash", "version": "5.2.21", "detected_by": "process", "family": "posix",
+    "os_family": "linux", "os_name": "Ubuntu 24.04.1 LTS", "distro": "ubuntu", "terminal": "vte",
+    "userland": "gnu", "path_style": "posix", "wsl_version": 0,
+    "utilities_include": ["git", "docker", "lsof", "uv", "python3", "apt"],
+    "caps": {"associative_arrays": true}
+  }
+}

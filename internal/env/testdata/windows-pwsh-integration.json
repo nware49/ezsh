@@ -1,0 +1,5 @@
+{
+  "probe": {"os": "windows", "parent": 1, "win_version": [10, 0, 26100], "env": {"WT_SESSION": "x"}},
+  "options": {"Integration": "pwsh", "IntegrationVersion": "7.5.0", "IntegrationPID": 4242},
+  "expect": {"shell": "pwsh", "version": "7.5.0", "detected_by": "integration", "integration": "pwsh", "pid": 4242, "ran_empty": true}
+}

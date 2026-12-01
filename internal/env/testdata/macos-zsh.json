@@ -1,0 +1,13 @@
+{
+  "probe": {
+    "os": "darwin", "arch": "arm64", "parent": 500, "cwd": "/Users/dev/code", "home": "/Users/dev",
+    "env": {"TERM_PROGRAM": "Apple_Terminal", "SHELL": "/bin/zsh"},
+    "procs": [{"PID": 500, "PPID": 499, "Name": "zsh"}, {"PID": 499, "PPID": 1, "Name": "login"}],
+    "path": [{"dir": "/opt/homebrew/bin", "files": ["brew", "gsed", "rg"]}, {"dir": "/bin", "files": ["zsh", "bash", "ls"]}, {"dir": "/usr/bin", "files": ["git", "curl", "pbcopy", "lsof"]}],
+    "commands": {"sw_vers -productVersion": "15.1", "zsh --version": "zsh 5.9 (arm64-apple-darwin24.0)"}
+  },
+  "expect": {
+    "shell": "zsh", "version": "5.9", "os_family": "darwin", "os_name": "macOS 15.1", "terminal": "apple_terminal",
+    "userland": "bsd", "path_style": "posix", "utilities_include": ["brew", "gsed", "rg", "pbcopy"], "path": "/bin/zsh"
+  }
+}

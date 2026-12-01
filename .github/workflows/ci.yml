@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Install zsh and fish (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh fish
+
+      - name: Install fish (macOS)
+        if: runner.os == 'macOS'
+        run: brew install fish
+
+      - name: Shells available
+        shell: bash
+        run: |
+          for s in bash zsh fish pwsh powershell cmd; do
+            printf '%-10s %s\n' "$s" "$(command -v $s || echo '-')"
+          done
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -count=1 ./...
+
+      - name: Build
+        shell: bash
+        run: |
+          ext=""; if [ "$RUNNER_OS" = Windows ]; then ext=.exe; fi
+          go build -trimpath -o "dist/ezsh$ext" ./cmd/ezsh
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          ext=""; if [ "$RUNNER_OS" = Windows ]; then ext=.exe; fi
+          bin="dist/ezsh$ext"
+          $bin --version
+          $bin env
+          rc=0; $bin check --shell bash 'rm -rf /' || rc=$?
+          test "$rc" -eq 3
+          $bin init bash >/dev/null
+          $bin init powershell >/dev/null
+
+  cross-compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build all targets
+        run: |
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o /dev/null ./cmd/ezsh
+            echo "built $target"
+          done

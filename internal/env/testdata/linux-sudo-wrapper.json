@@ -1,0 +1,8 @@
+{
+  "probe": {
+    "os": "linux", "parent": 800, "elevated": true,
+    "procs": [{"PID": 800, "PPID": 799, "Name": "sudo", "Exe": "/usr/bin/sudo"}, {"PID": 799, "PPID": 1, "Name": "bash", "Exe": "/usr/bin/bash"}],
+    "commands": {"bash --version": "GNU bash, version 5.2.15(1)-release"}
+  },
+  "expect": {"shell": "bash", "version": "5.2.15", "elevated": true, "pid": 799}
+}

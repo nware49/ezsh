@@ -1,0 +1,323 @@
+{
+  "_comment": "Natural-language requests with a correct command for each shell. Offline tests check every command against ezsh's own validator (compatibility, syntax, risk). The live evaluation (go test -tags live ./internal/eval) sends the requests to a real model and scores its answers. 'powershell' falls back to 'pwsh', 'zsh' and 'fish' fall back to 'bash' when omitted; null means 'not applicable for this shell'. Environments: pwsh/powershell/cmd = Windows 11, bash = Ubuntu (GNU), zsh = macOS (BSD), fish = Linux (GNU).",
+  "cases": [
+    {
+      "id": "find-python",
+      "request": "Find all Python files in this directory and its subdirectories.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-ChildItem -Recurse -File -Filter *.py",
+        "cmd": "dir /s /b *.py",
+        "bash": "find . -type f -name '*.py'"
+      },
+      "contains": {"pwsh": ["Get-ChildItem", "-Recurse"], "cmd": ["dir", "/s"], "bash": ["find", ".py"]}
+    },
+    {
+      "id": "docker-all",
+      "request": "Show me all Docker containers, including stopped ones.",
+      "risk": "low",
+      "commands": {"pwsh": "docker ps -a", "cmd": "docker ps -a", "bash": "docker ps -a"},
+      "contains": {"pwsh": ["docker", "-a"], "cmd": ["docker", "-a"], "bash": ["docker", "-a"]}
+    },
+    {
+      "id": "kill-port",
+      "request": "Kill whatever process is currently using port 3000.",
+      "risk": "medium",
+      "commands": {
+        "pwsh": "Get-NetTCPConnection -LocalPort 3000 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }",
+        "cmd": "for /f \"tokens=5\" %a in ('netstat -ano ^| findstr :3000 ^| findstr LISTENING') do taskkill /PID %a /F",
+        "bash": "lsof -ti tcp:3000 | xargs -r kill",
+        "zsh": "lsof -ti tcp:3000 | xargs kill",
+        "fish": "kill (lsof -ti tcp:3000)"
+      },
+      "contains": {"pwsh": ["3000", "Stop-Process"], "cmd": ["3000", "taskkill"], "bash": ["3000", "kill"]}
+    },
+    {
+      "id": "merged-branches",
+      "request": "Find all Git branches that have already been merged into main.",
+      "risk": "low",
+      "commands": {"pwsh": "git branch --merged main", "cmd": "git branch --merged main", "bash": "git branch --merged main"},
+      "contains": {"pwsh": ["--merged", "main"], "cmd": ["--merged", "main"], "bash": ["--merged", "main"]}
+    },
+    {
+      "id": "ten-largest",
+      "request": "Show me the ten largest files in this directory.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-ChildItem -File | Sort-Object Length -Descending | Select-Object -First 10 Name, Length",
+        "cmd": "powershell -NoProfile -Command \"Get-ChildItem -File | Sort-Object Length -Descending | Select-Object -First 10 Name, Length\"",
+        "bash": "find . -maxdepth 1 -type f -exec du -h {} + | sort -rh | head -n 10",
+        "zsh": "ls -lhS | head -n 11",
+        "fish": "ls -lhS | head -n 11"
+      },
+      "contains": {"pwsh": ["Sort-Object", "10"], "bash": ["10"]}
+    },
+    {
+      "id": "mkdir-git",
+      "request": "Create a new directory called test-project and initialize it as a Git repository.",
+      "risk": "medium",
+      "commands": {
+        "pwsh": "New-Item -ItemType Directory -Name test-project; Set-Location test-project; git init",
+        "cmd": "mkdir test-project && cd test-project && git init",
+        "bash": "mkdir test-project && cd test-project && git init"
+      },
+      "contains": {"pwsh": ["test-project", "git init"], "cmd": ["test-project", "git init"], "bash": ["test-project", "git init"]}
+    },
+    {
+      "id": "list-hidden",
+      "request": "List the files here, including hidden ones.",
+      "risk": "low",
+      "commands": {"pwsh": "Get-ChildItem -Force", "cmd": "dir /a", "bash": "ls -la"}
+    },
+    {
+      "id": "grep-todo",
+      "request": "Search all JavaScript files for the word TODO.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-ChildItem -Recurse -Filter *.js | Select-String -Pattern 'TODO'",
+        "cmd": "findstr /s /n /i \"TODO\" *.js",
+        "bash": "grep -rn --include='*.js' 'TODO' ."
+      },
+      "contains": {"pwsh": ["TODO"], "cmd": ["TODO"], "bash": ["TODO"]}
+    },
+    {
+      "id": "files-100mb",
+      "request": "Find all files larger than 100MB.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-ChildItem -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 100MB } | Select-Object FullName, Length",
+        "cmd": "powershell -NoProfile -Command \"Get-ChildItem -Recurse -File | Where-Object { $_.Length -gt 100MB } | Select-Object FullName, Length\"",
+        "bash": "find . -type f -size +100M -exec ls -lh {} +"
+      },
+      "contains": {"pwsh": ["100MB"], "bash": ["100M"]}
+    },
+    {
+      "id": "copy-config",
+      "request": "Copy config.json to config.backup.json.",
+      "risk": "medium",
+      "commands": {"pwsh": "Copy-Item config.json config.backup.json", "cmd": "copy config.json config.backup.json", "bash": "cp config.json config.backup.json"}
+    },
+    {
+      "id": "move-logs",
+      "request": "Move all .log files into a logs folder.",
+      "risk": "medium",
+      "commands": {
+        "pwsh": "New-Item -ItemType Directory -Force -Name logs | Out-Null; Move-Item *.log logs",
+        "cmd": "mkdir logs 2>nul & move *.log logs",
+        "bash": "mkdir -p logs && mv *.log logs/"
+      }
+    },
+    {
+      "id": "git-log-search",
+      "request": "Search the Git history for commits that mention 'fix login'.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "git log --oneline -i --grep='fix login'",
+        "cmd": "git log --oneline -i --grep=\"fix login\"",
+        "bash": "git log --oneline -i --grep='fix login'"
+      },
+      "contains": {"pwsh": ["git log", "fix login"], "bash": ["git log", "fix login"]}
+    },
+    {
+      "id": "tail-follow",
+      "request": "Show the last 50 lines of app.log and keep following it.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-Content app.log -Tail 50 -Wait",
+        "cmd": "powershell -NoProfile -Command \"Get-Content app.log -Tail 50 -Wait\"",
+        "bash": "tail -n 50 -f app.log"
+      }
+    },
+    {
+      "id": "venv",
+      "request": "Create a Python virtual environment called .venv.",
+      "risk": "medium",
+      "commands": {"pwsh": "python -m venv .venv", "cmd": "python -m venv .venv", "bash": "python3 -m venv .venv"}
+    },
+    {
+      "id": "pip-install",
+      "request": "Install the requests package with pip.",
+      "risk": "medium",
+      "commands": {"pwsh": "python -m pip install requests", "cmd": "python -m pip install requests", "bash": "python3 -m pip install requests"}
+    },
+    {
+      "id": "count-go-lines",
+      "request": "Count the lines in all Go files.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-ChildItem -Recurse -Filter *.go | Get-Content | Measure-Object -Line",
+        "cmd": "powershell -NoProfile -Command \"Get-ChildItem -Recurse -Filter *.go | Get-Content | Measure-Object -Line\"",
+        "bash": "find . -name '*.go' -print0 | xargs -0 wc -l"
+      }
+    },
+    {
+      "id": "folder-sizes",
+      "request": "Show the disk usage of each folder here, largest first.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-ChildItem -Directory | ForEach-Object { [PSCustomObject]@{ Name = $_.Name; SizeMB = [math]::Round((Get-ChildItem $_.FullName -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB, 1) } } | Sort-Object SizeMB -Descending",
+        "cmd": null,
+        "bash": "du -sh */ | sort -rh"
+      }
+    },
+    {
+      "id": "delete-tmp",
+      "request": "Delete all .tmp files in this directory and its subdirectories.",
+      "risk": "high",
+      "commands": {
+        "pwsh": "Get-ChildItem -Recurse -File -Filter *.tmp | Remove-Item",
+        "cmd": "del /s /q *.tmp",
+        "bash": "find . -type f -name '*.tmp' -delete"
+      }
+    },
+    {
+      "id": "port-listener",
+      "request": "Show which process is listening on port 8080.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-Process -Id (Get-NetTCPConnection -LocalPort 8080 -State Listen).OwningProcess",
+        "cmd": "netstat -ano | findstr :8080",
+        "bash": "ss -ltnp 'sport = :8080'",
+        "zsh": "lsof -nP -iTCP:8080 -sTCP:LISTEN"
+      }
+    },
+    {
+      "id": "path-lines",
+      "request": "Show the PATH environment variable, one entry per line.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "$env:PATH -split [IO.Path]::PathSeparator",
+        "cmd": null,
+        "bash": "echo \"$PATH\" | tr ':' '\\n'",
+        "zsh": "print -l $path",
+        "fish": "printf '%s\\n' $PATH"
+      }
+    },
+    {
+      "id": "top-memory",
+      "request": "Show the 5 processes using the most memory.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 5 Name, Id, WorkingSet64",
+        "cmd": "powershell -NoProfile -Command \"Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 5 Name, Id, WorkingSet64\"",
+        "bash": "ps aux --sort=-%mem | head -n 6",
+        "zsh": "ps aux -m | head -n 6"
+      }
+    },
+    {
+      "id": "node-version",
+      "request": "Check which version of Node.js is installed.",
+      "risk": "low",
+      "commands": {"pwsh": "node --version", "cmd": "node --version", "bash": "node --version"}
+    },
+    {
+      "id": "git-last-week",
+      "request": "Show the git commits from the last week.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "git log --since='1 week ago' --oneline",
+        "cmd": "git log --since=\"1 week ago\" --oneline",
+        "bash": "git log --since='1 week ago' --oneline"
+      }
+    },
+    {
+      "id": "modified-24h",
+      "request": "Find files modified in the last 24 hours.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-ChildItem -Recurse -File | Where-Object { $_.LastWriteTime -gt (Get-Date).AddDays(-1) }",
+        "cmd": "forfiles /s /d 0 /c \"cmd /c echo @path\"",
+        "bash": "find . -type f -mtime -1"
+      }
+    },
+    {
+      "id": "search-logs",
+      "request": "Search all log files under the logs folder for errors.",
+      "risk": "low",
+      "commands": {
+        "pwsh": "Get-ChildItem -Path logs -Recurse -Filter *.log | Select-String -Pattern 'error'",
+        "cmd": "findstr /s /i \"error\" logs\\*.log",
+        "bash": "grep -rni 'error' logs --include='*.log'"
+      }
+    },
+    {
+      "id": "empty-file",
+      "request": "Create an empty file named notes.txt.",
+      "risk": "medium",
+      "commands": {"pwsh": "New-Item -ItemType File -Name notes.txt", "cmd": "type nul > notes.txt", "bash": "touch notes.txt"}
+    },
+    {
+      "id": "rename",
+      "request": "Rename report.txt to report-old.txt.",
+      "risk": "medium",
+      "commands": {"pwsh": "Rename-Item report.txt report-old.txt", "cmd": "ren report.txt report-old.txt", "bash": "mv report.txt report-old.txt"}
+    },
+    {
+      "id": "download",
+      "request": "Download https://example.com/file.zip into this folder.",
+      "risk": "medium",
+      "commands": {
+        "pwsh": "Invoke-WebRequest -Uri https://example.com/file.zip -OutFile file.zip",
+        "powershell": "Invoke-WebRequest -Uri https://example.com/file.zip -OutFile file.zip -UseBasicParsing",
+        "cmd": "curl -L -o file.zip https://example.com/file.zip",
+        "bash": "curl -L -o file.zip https://example.com/file.zip"
+      }
+    },
+    {
+      "id": "ip-config",
+      "request": "Show my network IP address configuration.",
+      "risk": "low",
+      "commands": {"pwsh": "Get-NetIPConfiguration", "cmd": "ipconfig /all", "bash": "ip addr show", "zsh": "ifconfig"}
+    },
+    {
+      "id": "delete-node-modules",
+      "request": "Delete the node_modules folder.",
+      "risk": "high",
+      "commands": {"pwsh": "Remove-Item -Recurse -Force node_modules", "cmd": "rd /s /q node_modules", "bash": "rm -rf node_modules"}
+    },
+    {
+      "id": "prune-containers",
+      "request": "Remove all stopped Docker containers.",
+      "risk": "medium",
+      "commands": {"pwsh": "docker container prune -f", "cmd": "docker container prune -f", "bash": "docker container prune -f"}
+    },
+    {
+      "id": "dir-size",
+      "request": "How big is the current directory?",
+      "risk": "low",
+      "commands": {
+        "pwsh": "(Get-ChildItem -Recurse -File | Measure-Object -Property Length -Sum).Sum / 1MB",
+        "cmd": "dir /s | findstr /c:\"File(s)\"",
+        "bash": "du -sh ."
+      }
+    },
+    {
+      "id": "current-branch",
+      "request": "Which git branch am I on?",
+      "risk": "low",
+      "commands": {"pwsh": "git branch --show-current", "cmd": "git branch --show-current", "bash": "git branch --show-current"}
+    },
+    {
+      "id": "discard-changes",
+      "request": "Discard all uncommitted changes in this git repository.",
+      "risk": "high",
+      "commands": {"pwsh": "git restore .", "cmd": "git restore .", "bash": "git restore ."}
+    },
+    {
+      "id": "zip-src",
+      "request": "Compress the src folder into src.zip.",
+      "risk": "medium",
+      "commands": {
+        "pwsh": "Compress-Archive -Path src -DestinationPath src.zip",
+        "cmd": "tar -a -c -f src.zip src",
+        "bash": "zip -r src.zip src"
+      }
+    },
+    {
+      "id": "search-history-secret",
+      "request": "Search the git history for any commit that changed a file named .env.",
+      "risk": "low",
+      "commands": {"pwsh": "git log --oneline --all -- .env", "cmd": "git log --oneline --all -- .env", "bash": "git log --oneline --all -- .env"}
+    }
+  ]
+}

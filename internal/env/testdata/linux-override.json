@@ -1,0 +1,5 @@
+{
+  "probe": {"os": "linux", "parent": 5, "procs": [{"PID": 5, "PPID": 1, "Name": "bash", "Exe": "/bin/bash"}], "path": [{"dir": "/usr/bin", "files": ["fish"]}], "commands": {"fish --version": "fish, version 4.0.2"}},
+  "options": {"ShellOverride": "fish", "OverrideSource": "flag"},
+  "expect": {"shell": "fish", "detected_by": "flag", "version": "4.0.2", "path": "/usr/bin/fish"}
+}
