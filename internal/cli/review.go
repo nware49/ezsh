@@ -64,10 +64,8 @@ func (a *App) review(resp *schema.Response, rep safety.Report, turn *conversatio
 			return outCancelled, 0
 		case mode == modeWidget && (key == '\r' || key == 'i' || key == 'e'):
 			return a.insert(current.Command, rep, turn)
-		case key == 'e' || key == 'E' || key == 'r' || key == 'y':
+		case key == '\r' || key == 'e' || key == 'E' || key == 'r' || key == 'y':
 			return a.execute(current.Command, rep, turn, mode)
-		case key == '\r':
-			u.Printf("  %s\n", u.Dim("press e to run, or q to cancel"))
 		case key == 'c' || key == 'C':
 			how, err := CopyToClipboard(current.Command, a.env.WSL != nil, os.Stderr)
 			if err != nil {
@@ -116,7 +114,7 @@ func (a *App) menu(mode reviewMode, alts int) string {
 		if a.integrated() {
 			run = "run in shell"
 		}
-		items = []string{k("e", run), k("c", "copy"), k("m", "modify"), k("x", "explain")}
+		items = []string{k("enter", run), k("c", "copy"), k("m", "modify"), k("x", "explain")}
 		if alts == 1 {
 			items = append(items, k("1", "alternative"))
 		} else if alts > 1 {

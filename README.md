@@ -24,7 +24,7 @@ PS C:\Users\dev\Projects> ezsh find all files larger than 100MB
   Lists every file under the current folder that is larger than 100 MB.
   Risk: LOW · read-only
 
-  [e] run in shell  [c] copy  [m] modify  [x] explain  [q] cancel
+  [enter] run in shell  [c] copy  [m] modify  [x] explain  [q] cancel
 ```
 
 The same request in WSL produces `find . -type f -size +100M -exec ls -lh {} +`.
@@ -287,7 +287,9 @@ Lowering `codex.reasoning_effort` helps.
 ## Safety
 
 - **Nothing runs without your explicit action.**
-  - **LOW / MEDIUM:** press `e`.
+  - **LOW / MEDIUM:** press Enter (or `e`). Keys typed while the command is
+    still being generated are discarded, so an early Enter can't run a
+    command you haven't seen.
   - **HIGH / CRITICAL:** you must type `yes`.
   - Every level can be set to `block` instead.
 - **ezsh rates risk itself.** The model's own risk label can only *raise* the

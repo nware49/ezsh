@@ -68,7 +68,7 @@ load_profile = false
 
 [safety]
 # What each risk level requires before running:
-#   "confirm" = press E, "type" = type "yes", "block" = never run.
+#   "confirm" = press Enter, "type" = type "yes", "block" = never run.
 low = "confirm"
 medium = "confirm"
 high = "type"

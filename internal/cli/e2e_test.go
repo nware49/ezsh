@@ -114,9 +114,13 @@ func TestE2ERunsThroughEachShell(t *testing.T) {
 	for sh, command := range availableShells(t) {
 		t.Run(sh, func(t *testing.T) {
 			srv := fakeOllama(t, map[string]map[string]any{"greet": cmdReply(command, sh, "low")})
-			code, out := runMain(t, srv, "e\n", "--shell", sh, "greet me")
+			// Enter is the run key.
+			code, out := runMain(t, srv, "\n", "--shell", sh, "greet me")
 			if code != 0 || !strings.Contains(out, "ezsh-e2e-ok") || !strings.Contains(out, "exit 0") {
 				t.Errorf("code=%d out:\n%s", code, out)
+			}
+			if !strings.Contains(out, "[enter] run") {
+				t.Errorf("menu should show [enter] run:\n%s", out)
 			}
 		})
 	}
@@ -137,16 +141,28 @@ func TestE2EHighRiskRequiresTypedYes(t *testing.T) {
 	defer os.Chdir(wd)
 	os.Mkdir("victim", 0o700)
 
-	code, out := runMain(t, srv, "e\nno\n", "--shell", shell, "clean up")
+	// Enter alone must not run a HIGH-risk command: typing "yes" is required.
+	code, out := runMain(t, srv, "\nno\n", "--shell", shell, "clean up")
 	if _, err := os.Stat("victim"); err != nil {
 		t.Fatalf("directory deleted without typed confirmation:\n%s", out)
 	}
 	if !strings.Contains(out, "HIGH") || !strings.Contains(out, "nothing was run") || code != 0 {
 		t.Errorf("code=%d out:\n%s", code, out)
 	}
-	_, out = runMain(t, srv, "e\nyes\n", "--shell", shell, "clean up")
+	_, out = runMain(t, srv, "\nyes\n", "--shell", shell, "clean up")
 	if _, err := os.Stat("victim"); err == nil {
 		t.Errorf("directory not deleted after typing yes:\n%s", out)
+	}
+}
+
+func TestE2EKeyEStillRuns(t *testing.T) {
+	srv := fakeOllama(t, map[string]map[string]any{"greet": cmdReply("echo ezsh-e2e-ok", "bash", "low")})
+	if _, ok := availableShells(t)["bash"]; !ok {
+		t.Skip("bash not available")
+	}
+	code, out := runMain(t, srv, "e\n", "--shell", "bash", "greet me")
+	if code != 0 || !strings.Contains(out, "ezsh-e2e-ok") {
+		t.Errorf("code=%d out:\n%s", code, out)
 	}
 }
 

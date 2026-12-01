@@ -53,22 +53,25 @@ or put `--` first (`ezsh -- init a repo here`).
   Risk: HIGH · deletes every matching file (find -delete)
         (the model rated this MEDIUM; ezsh's own checks raised it)
 
-  [e] run  [c] copy  [m] modify  [x] explain  [1] alternative  [q] cancel
+  [enter] run  [c] copy  [m] modify  [x] explain  [1] alternative  [q] cancel
 ```
 
 | Key | Action |
 |---|---|
-| `e` | Run the command, after any confirmation the [risk policy](#risk-levels-and-policies) requires. With integration, the label reads *run in shell* and the command runs in your own session. |
+| `Enter` (or `e`) | Run the command, after any confirmation the [risk policy](#risk-levels-and-policies) requires. With integration, the label reads *run in shell* and the command runs in your own session. |
 | `c` | Copy the command to the clipboard. |
 | `m` | Edit the command inline. Multi-line commands open in `$VISUAL` / `$EDITOR` (Notepad on Windows). Edited commands are checked again. |
 | `x` | Show the breakdown (what each part does) and any alternatives. |
 | `1`–`9` | Switch to an alternative command. |
 | `q`, `Esc`, `Ctrl+C` | Cancel. Nothing is run. |
 
-`Enter` deliberately does **not** run the command, so a stray keypress can't
-execute it. In key-binding mode, `Enter` *inserts* the command into your
-prompt instead (nothing is executed until you press Enter again in your
-shell).
+Keys you type while the command is still being generated are discarded
+before the menu appears, so an impatient extra Enter can't run a command you
+haven't seen. HIGH and CRITICAL commands still require typing `yes` (by
+default), so Enter alone never runs them.
+
+In key-binding mode, `Enter` *inserts* the command into your prompt instead;
+nothing is executed until you press Enter again in your shell.
 
 ### What ezsh shows
 
@@ -202,7 +205,7 @@ The final level is **the higher of** the model's rating and ezsh's own rating.
 
 | Policy | Effect |
 |---|---|
-| `confirm` | Press `e` (default for LOW and MEDIUM). |
+| `confirm` | Press Enter or `e` (default for LOW and MEDIUM). |
 | `type` | Type `yes` (default for HIGH and CRITICAL). |
 | `block` | Never run. You can still copy the command. CRITICAL cannot be set to `confirm`. |
 

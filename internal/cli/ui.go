@@ -191,8 +191,15 @@ func (u *UI) TypeConfirm(question, word string) bool {
 }
 
 // ReadKey reads one key press (raw mode). Without a TTY it reads a line and
-// returns its first character. Ctrl-C and Esc return 'q'.
+// returns its first character. Ctrl-C and Esc return 'q'; Enter returns '\r'.
+//
+// Keys typed before the prompt appears (e.g. an impatient Enter while the
+// model was still working) are discarded first, so they can never act on a
+// menu the user has not seen.
 func (u *UI) ReadKey(prompt string) (rune, error) {
+	if u.interactive {
+		discardTypeahead(u.in)
+	}
 	u.Printf("%s", prompt)
 	if !u.interactive {
 		line, err := u.plainLine()
