@@ -62,6 +62,17 @@ jobs:
           $bin init bash >/dev/null
           $bin init powershell >/dev/null
 
+      - name: Install script (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          .\scripts\build.ps1 -InstallDir "$env:RUNNER_TEMP\ezsh-install" -NoPath
+          # $PROFILE will dot-source the script that build.ps1 saved.
+          $init = Join-Path $env:LOCALAPPDATA 'ezsh\init.ps1'
+          . $init
+          if (-not (Get-Command ezsh -CommandType Function -ErrorAction SilentlyContinue)) { throw "$init did not define ezsh" }
+          if ($global:__EzshBin -ne "$env:RUNNER_TEMP\ezsh-install\ezsh.exe") { throw "wrong ezsh path: $global:__EzshBin" }
+
   cross-compile:
     runs-on: ubuntu-latest
     steps:

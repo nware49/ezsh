@@ -111,10 +111,22 @@ nothing is executed until you press Enter again in your shell.
 
 ## Subcommands
 
-### `ezsh init <shell> [--key KEY | --no-key]`
+### `ezsh init <shell> [--key KEY | --no-key] [--save]`
 
 Prints the integration script for `bash`, `zsh`, `fish`, `powershell` (both
-editions) or `cmd`. For CMD:
+editions) or `cmd`.
+
+`--save` writes the script to a file instead and prints the line that loads
+it from your profile. The file is `init.ps1`, `init.bash`, `init.zsh` or
+`init.fish` in `%LOCALAPPDATA%\ezsh` on Windows, otherwise in
+`$XDG_STATE_HOME/ezsh` (by default `~/.local/state/ezsh`).
+Loading a saved file means opening a shell doesn't start ezsh. That matters on
+Windows, where antivirus can make each start of `ezsh.exe` slow, and it is
+the setup the README recommends for PowerShell. The file holds the path to
+the ezsh executable and the key binding, so run `--save` again after you
+update ezsh or change `ui.keybinding`. `scripts\build.ps1` does this for you.
+
+For CMD:
 
 - `ezsh init cmd --install` loads the macro in every new `cmd.exe` window.
   It asks first, then adds `doskey /macrofile=...` to

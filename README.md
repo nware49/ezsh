@@ -68,9 +68,10 @@ cd ezsh
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 ```
 
-`build.ps1` compiles `ezsh.exe` into `%LOCALAPPDATA%\Programs\ezsh` and adds that
-folder to your **user** PATH. It needs no administrator rights. Open a new
-terminal afterwards.
+`build.ps1` compiles `ezsh.exe` into `%LOCALAPPDATA%\Programs\ezsh`, adds that
+folder to your **user** PATH, and saves the PowerShell
+[integration](#shell-integration-recommended) script. It needs no
+administrator rights. Open a new terminal afterwards.
 
 If you'd rather do it by hand:
 
@@ -144,11 +145,22 @@ approved commands run **in your current shell session**.
 
 | Shell | Add this line to |
 |---|---|
-| PowerShell 7 / Windows PowerShell | `$PROFILE`: `Invoke-Expression (& ezsh init powershell \| Out-String)` |
+| PowerShell 7 / Windows PowerShell | `$PROFILE`: `. "$env:LOCALAPPDATA\ezsh\init.ps1"` (`build.ps1` saves this file; otherwise run `ezsh init powershell --save` once) |
 | Command Prompt | run once: `ezsh init cmd --install` (asks first; adds a `doskey` macro through the per-user AutoRun registry value) |
 | Bash | `~/.bashrc`: `eval "$(ezsh init bash)"` |
 | zsh | `~/.zshrc`: `eval "$(ezsh init zsh)"` |
 | fish | `~/.config/fish/config.fish`: `ezsh init fish \| source` |
+
+**Saved scripts start faster.** The Bash, zsh and fish lines run ezsh every
+time a shell opens. That costs milliseconds on Linux and macOS, but on Windows
+antivirus can hold up each launch of `ezsh.exe` for seconds. So for
+PowerShell, your profile loads a script saved once, and ezsh.exe starts only
+when you use it. In Git Bash, do the same: run `ezsh init bash --save` and put
+the `source` line it prints in `~/.bashrc`. Saved scripts don't update
+themselves: run `ezsh init <shell> --save` again after you update ezsh or
+change `ui.keybinding` (`build.ps1` does this for you). For PowerShell,
+`Invoke-Expression (& ezsh init powershell | Out-String)` also works and is
+always current, but it starts ezsh.exe in every new window.
 
 **What changes with integration:**
 
@@ -348,6 +360,7 @@ All settings are described in the [user guide](docs/USER_GUIDE.md#configuration-
 | The wrong shell is detected | Run `ezsh env` to see how it was detected. Override with `--shell pwsh` or `shell.override`, or enable [shell integration](#shell-integration-recommended), which reports the shell exactly. |
 | PowerShell blocks `scripts\build.ps1` | `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1` (applies to that one run only). |
 | `cd` from ezsh didn't stick | Enable [shell integration](#shell-integration-recommended). |
+| New terminal windows open slowly | If your profile runs `ezsh init ...`, load a [saved script](#shell-integration-recommended) instead. If `Measure-Command { ezsh.exe --version }` takes more than a fraction of a second, something on the machine is delaying each start of `ezsh.exe`, usually antivirus scanning it, and every ezsh request pays that cost too. Ask whoever manages the machine. |
 | Colors look wrong / odd symbols | `--no-color`, `NO_COLOR=1`, or `EZSH_ASCII=1` for ASCII-only symbols. |
 
 `ezsh doctor` checks most of these in one go. Logs are in

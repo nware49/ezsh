@@ -9,6 +9,10 @@
   %LOCALAPPDATA%\Programs\ezsh and adds that folder to your user PATH
   (no administrator rights needed).
 
+  It also saves the PowerShell integration script to
+  %LOCALAPPDATA%\ezsh\init.ps1 (and refreshes saved Bash, zsh and fish
+  scripts), so your profile can load it without starting ezsh.exe.
+
   Run from the repository root:
     powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
   or simply .\scripts\build.ps1 if your execution policy allows local scripts.
@@ -55,11 +59,45 @@ if (-not $NoPath) {
     }
 }
 
+# Save the integration script that $PROFILE loads, so opening a window doesn't
+# start ezsh.exe. Saved Bash/zsh/fish scripts (Git Bash, MSYS2) are refreshed
+# too: they hold the path to ezsh.exe and should match this build.
+$stateDir = Join-Path $env:LOCALAPPDATA 'ezsh'
+$saveShells = @('powershell') + @('bash', 'zsh', 'fish' | Where-Object { Test-Path -LiteralPath (Join-Path $stateDir "init.$_") })
+foreach ($sh in $saveShells) {
+    $saved = $false
+    try {
+        & $out init $sh --save | Out-Null
+        $saved = ($LASTEXITCODE -eq 0)
+    } catch { }
+    if ($saved) {
+        Write-Host "Saved the $sh integration script in $stateDir"
+    } else {
+        Write-Host "Could not save the $sh integration script. Run this later:  ezsh init $sh --save" -ForegroundColor Yellow
+    }
+}
+
 Write-Host ''
 Write-Host 'Next steps:'
 Write-Host '  1. Enable shell integration (recommended). For PowerShell, add this line to $PROFILE:'
-Write-Host '       Invoke-Expression (& ezsh init powershell | Out-String)'
+Write-Host '       . "$env:LOCALAPPDATA\ezsh\init.ps1"'
 Write-Host '     for example:'
-Write-Host '       Add-Content -Path $PROFILE -Value ''Invoke-Expression (& ezsh init powershell | Out-String)'''
+Write-Host '       Add-Content -Path $PROFILE -Value ''. "$env:LOCALAPPDATA\ezsh\init.ps1"'''
 Write-Host '     For Command Prompt run:  ezsh init cmd --install'
 Write-Host '  2. Open a new terminal and run:  ezsh doctor'
+
+# A profile that still runs `ezsh init powershell` starts ezsh.exe in every
+# new window, which can take seconds when antivirus scans each launch.
+$docs = [Environment]::GetFolderPath('MyDocuments')
+$oldProfiles = foreach ($dir in 'PowerShell', 'WindowsPowerShell') {
+    foreach ($name in 'Microsoft.PowerShell_profile.ps1', 'profile.ps1') {
+        $p = Join-Path (Join-Path $docs $dir) $name
+        if ((Test-Path -LiteralPath $p) -and (Select-String -LiteralPath $p -Pattern '^[^#]*\bezsh(\.exe)?\s+init\s+(powershell|pwsh)\b' -Quiet -ErrorAction SilentlyContinue)) { $p }
+    }
+}
+if ($oldProfiles) {
+    Write-Host ''
+    Write-Host 'Note: these profiles run `ezsh init powershell`, which starts ezsh.exe in every new window:' -ForegroundColor Yellow
+    foreach ($p in $oldProfiles) { Write-Host "       $p" }
+    Write-Host '     Replace that line with the one in step 1.'
+}

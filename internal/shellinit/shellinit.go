@@ -11,6 +11,7 @@ package shellinit
 import (
 	"embed"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -26,6 +27,13 @@ type Options struct {
 	Bin string
 	// Key is the key binding, e.g. "ctrl-g", "alt-e"; "" or "none" disables it.
 	Key string
+	// Windows is set when ezsh is a Windows program, so a Bash, zsh or fish
+	// running the script is Git Bash, MSYS2 or Cygwin. The script then uses
+	// that shell's own /usr/bin/mktemp and /usr/bin/rm: tools from another
+	// MSYS2 or Cygwin install earlier on PATH (C:\msys64\usr\bin in Git
+	// Bash, say) map /tmp to a different folder, so they would create and
+	// delete different files than the shell and ezsh.exe see.
+	Windows bool
 }
 
 // Shells supported by Generate.
@@ -67,6 +75,11 @@ func Generate(shell string, o Options) (string, error) {
 			"@@KEYNAME@@", key.Name, "@@BASHKEY@@", key.Bash(), "@@ZSHKEY@@", key.Zsh(),
 			"@@FISHKEY@@", key.Fish(), "@@PSKEY@@", key.PowerShell()).Replace(s)
 	}
+	mktemp, rm := "command mktemp", "command rm"
+	if o.Windows {
+		mktemp, rm = "/usr/bin/mktemp", "/usr/bin/rm"
+	}
+	s = strings.NewReplacer("@@MKTEMP@@", mktemp, "@@RM@@", rm).Replace(s)
 	var quoted string
 	switch sh {
 	case env.Fish:
@@ -77,6 +90,37 @@ func Generate(shell string, o Options) (string, error) {
 		quoted = quotePOSIX(o.Bin)
 	}
 	return strings.ReplaceAll(s, "@@BIN@@", quoted), nil
+}
+
+// SavedName is the file name that `ezsh init <shell> --save` writes, e.g.
+// "init.ps1". Both PowerShell editions share one file.
+func SavedName(shell string) (string, error) {
+	sh, _ := env.ParseShell(shell)
+	switch sh {
+	case env.Bash, env.Zsh, env.Fish:
+		return "init." + string(sh), nil
+	case env.Pwsh, env.PowerShell:
+		return "init.ps1", nil
+	case env.Cmd:
+		return "", fmt.Errorf("cmd needs no saved script: `ezsh init cmd --install` already loads a saved macro file")
+	}
+	return "", fmt.Errorf("unsupported shell %q (supported: %s)", shell, strings.Join(Shells, ", "))
+}
+
+// SourceLine returns the profile file to edit and the line that loads a
+// saved script from path.
+func SourceLine(shell, path string) (profile, line string) {
+	sh, _ := env.ParseShell(shell)
+	switch sh {
+	case env.Pwsh, env.PowerShell:
+		return "$PROFILE", ". " + quotePowerShell(path)
+	case env.Fish:
+		return "~/.config/fish/config.fish", "source " + quoteFish(filepath.ToSlash(path))
+	case env.Zsh:
+		return "~/.zshrc", "source " + quotePOSIX(filepath.ToSlash(path))
+	}
+	// Git Bash also accepts C:/... paths, and they need no backslash escapes.
+	return "~/.bashrc", "source " + quotePOSIX(filepath.ToSlash(path))
 }
 
 func removeBlock(s string) string {
