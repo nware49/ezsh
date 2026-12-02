@@ -10,8 +10,9 @@ For each command it does three things before anything can run:
 - **Rates its risk** with its own independent rules.
 - **Asks you first**: you review the command and run, copy, edit or cancel it.
 
-It works with local models through [Ollama](https://ollama.com), with cloud models
-through your existing [Codex](https://developers.openai.com/codex) or
+It works with local models through [Ollama](https://ollama.com) (we recommend
+[Gemma 4 E4B](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF)), with cloud
+models through your existing [Codex](https://developers.openai.com/codex) or
 [Claude Code](https://code.claude.com) sign-in, or with any OpenAI-compatible API.
 
 ```text
@@ -113,14 +114,18 @@ installs into `$(go env GOPATH)/bin`.
 
 ## Quick start
 
-1. **Have a model ready.** For the local default, install Ollama and pull a model:
+1. **Have a model ready.** The recommended local model is Gemma 4 E4B,
+   [`ggml-org/gemma-4-E4B-it-GGUF`](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF).
+   It's small and quick, which suits short, frequent requests. Install
+   [Ollama](https://ollama.com/download), then pull it from Hugging Face:
 
    ```bash
-   ollama pull gpt-oss:20b
+   ollama pull hf.co/ggml-org/gemma-4-E4B-it-GGUF
    ```
 
    Or skip this and use [Codex](#codex-cloud-models-through-your-existing-sign-in)
-   instead (`ezsh -p codex ...`).
+   or [Claude](#claude-your-claude-plan-through-claude-code) instead
+   (`ezsh -p codex ...`, `ezsh -p claude ...`).
 
 2. **Check that everything is found:**
 
@@ -128,11 +133,12 @@ installs into `$(go env GOPATH)/bin`.
    ezsh doctor
    ```
 
-3. **Pick your default model.** ezsh lists your installed models and asks on
+3. **Pick your default model.** If Gemma is your only Ollama model, ezsh uses
+   it automatically. Otherwise it lists your installed models and asks on
    first use. You can also set it directly:
 
    ```bash
-   ezsh models --set gpt-oss:20b
+   ezsh models --set hf.co/ggml-org/gemma-4-E4B-it-GGUF
    ```
 
 4. **Ask for something**, either one-shot or in an interactive session:
@@ -273,7 +279,7 @@ same terminal for 30 minutes (configurable).
 
 | Provider | What it uses | Setup |
 |---|---|---|
-| `ollama` (default) | Your locally installed Ollama models, discovered automatically | `ollama pull <model>` |
+| `ollama` (default) | Your locally installed Ollama models, discovered automatically | `ollama pull hf.co/ggml-org/gemma-4-E4B-it-GGUF` (recommended), or any other model |
 | `codex` | Cloud models through your **existing Codex CLI sign-in** | `codex login` |
 | `claude` | Claude models through your **existing Claude Code sign-in** (counts toward your Claude plan's usage, not API billing) | Sign in once by running `claude` |
 | `openai` | Any OpenAI-compatible `/v1/chat/completions` API (OpenAI, OpenRouter, LM Studio, vLLM, llama.cpp server, ...) | Set `OPENAI_API_KEY`, or the variable named in `openai.api_key_env` |
@@ -325,6 +331,20 @@ ezsh models --set haiku          # or sonnet / opus
 ```
 
 ### Local models
+
+- **Recommended model:** Gemma 4 E4B from
+  [`ggml-org/gemma-4-E4B-it-GGUF`](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF).
+  Ollama pulls it straight from Hugging Face with
+  `ollama pull hf.co/ggml-org/gemma-4-E4B-it-GGUF` and lists it as
+  `hf.co/ggml-org/gemma-4-E4B-it-GGUF:latest`.
+- **Without Ollama:** run the same model with llama.cpp's server and point the
+  `openai` provider at it (local servers need no API key):
+
+  ```bash
+  llama-server -hf ggml-org/gemma-4-E4B-it-GGUF        # serves on port 8080
+  ezsh config set provider openai
+  ezsh config set openai.base_url http://localhost:8080/v1
+  ```
 
 - **Thinking models** (e.g. `gpt-oss`): ezsh uses the lowest thinking level
   the model supports, for speed. Change it with `ollama.think`.
@@ -381,7 +401,7 @@ The config file is optional; every key has a sensible default.
   ```bash
   ezsh config init            # write a commented config file
   ezsh config edit
-  ezsh config set ollama.model gemma4-31b-it:q4-16k
+  ezsh config set ollama.model hf.co/ggml-org/gemma-4-E4B-it-GGUF
   ezsh config set safety.critical block
   ezsh config keys            # list every setting
   ```

@@ -17,6 +17,7 @@ import (
 	"github.com/nware49/ezsh/internal/config"
 	"github.com/nware49/ezsh/internal/env"
 	"github.com/nware49/ezsh/internal/provider"
+	"github.com/nware49/ezsh/internal/provider/ollama"
 	"github.com/nware49/ezsh/internal/safety"
 	"github.com/nware49/ezsh/internal/shellinit"
 )
@@ -378,7 +379,7 @@ func (a *App) cmdModels() int {
 	if len(models) == 0 {
 		a.ui.Printf("%s\n", a.ui.Dim("no models found"))
 		if a.provider == "ollama" {
-			a.ui.Printf("%s\n", a.ui.Dim("install one with e.g. `ollama pull gpt-oss:20b`"))
+			a.ui.Printf("%s\n", a.ui.Dim("install the recommended model with `ollama pull "+ollama.RecommendedModel+"`"))
 		}
 		return 0
 	}

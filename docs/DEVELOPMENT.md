@@ -107,7 +107,7 @@ shell environment. It scores four things:
 - whether its final risk is at least the expected level.
 
 ```bash
-EZSH_EVAL_PROVIDER=ollama EZSH_EVAL_MODEL=gpt-oss:20b \
+EZSH_EVAL_PROVIDER=ollama EZSH_EVAL_MODEL=hf.co/ggml-org/gemma-4-E4B-it-GGUF \
   go test -tags live -run Live -v -timeout 2h ./internal/eval
 
 # narrow it down:

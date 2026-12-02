@@ -325,7 +325,7 @@ noticeable fraction of a second; with integration, no probe is needed.
 | Setting | Default |
 |---|---|
 | `ollama.host` | `$OLLAMA_HOST`, else `http://localhost:11434`. Values like `0.0.0.0:11434` are fine. |
-| `ollama.model` | Picked on first use from your installed models. |
+| `ollama.model` | Picked on first use from your installed models. Recommended: Gemma 4 E4B, installed with `ollama pull hf.co/ggml-org/gemma-4-E4B-it-GGUF`. |
 | `ollama.think` | Lowest level the model supports. `gpt-oss` accepts `low`/`medium`/`high`; others take `true`/`false`. |
 | `ollama.num_ctx` | 8192 |
 | `ollama.load_timeout` | 3 minutes for the first token. Large models can take a while to load. |

@@ -2,7 +2,7 @@
 #
 # Every key is optional; anything you leave out uses the default shown here.
 # Edit with `ezsh config edit`, or set single keys with
-# `ezsh config set ollama.model gpt-oss:20b`.
+# `ezsh config set ollama.model hf.co/ggml-org/gemma-4-E4B-it-GGUF`.
 
 # Provider used for generation: "ollama", "codex", "claude" or "openai".
 provider = "ollama"
@@ -11,6 +11,7 @@ provider = "ollama"
 # Ollama server URL. Empty = $OLLAMA_HOST, else http://localhost:11434.
 host = ""
 # Default model. Empty = ezsh asks you to pick from your installed models.
+# Recommended: `ollama pull hf.co/ggml-org/gemma-4-E4B-it-GGUF` (Gemma 4 E4B).
 model = ""
 # How long Ollama keeps the model loaded after a request.
 keep_alive = "10m"

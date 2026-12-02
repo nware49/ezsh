@@ -24,6 +24,10 @@ import (
 // DefaultHost is used when neither config nor OLLAMA_HOST set one.
 const DefaultHost = "http://localhost:11434"
 
+// RecommendedModel is the local model suggested when none is installed:
+// Gemma 4 E4B, pulled from Hugging Face (ggml-org/gemma-4-E4B-it-GGUF).
+const RecommendedModel = "hf.co/ggml-org/gemma-4-E4B-it-GGUF"
+
 // Config configures the provider.
 type Config struct {
 	// Host is the base URL (already resolved; see ResolveHost).

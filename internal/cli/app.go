@@ -286,7 +286,7 @@ func (a *App) ensureModel(ctx context.Context) error {
 	if len(models) == 0 {
 		hint := "Install one first."
 		if a.provider == "ollama" {
-			hint = "Install one first, e.g. `ollama pull gpt-oss:20b`."
+			hint = "Install one first. The recommended model: `ollama pull " + ollama.RecommendedModel + "`."
 		}
 		return &provider.Error{Kind: provider.ErrNoModel, Message: "no models are available from " + a.provider, Hint: hint}
 	}
