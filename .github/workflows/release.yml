@@ -133,14 +133,29 @@ jobs:
             prerelease=""
             case "$TAG" in *-*) prerelease="--prerelease" ;; esac
             cat > ../notes.md <<'EOF'
+          ## Install
+
+          **macOS, Linux and WSL:**
+
+          ```bash
+          curl -fsSL https://raw.githubusercontent.com/nware49/ezsh/main/scripts/install.sh | sh
+          ```
+
+          **Windows (PowerShell):**
+
+          ```powershell
+          irm https://raw.githubusercontent.com/nware49/ezsh/main/scripts/install.ps1 | iex
+          ```
+
+          **npm:** `npm install -g ezsh`, then `ezsh init <shell> --install`.
+
+          The install scripts pick the build for your computer, check it against `SHA256SUMS` and set up shell integration. To install this release rather than the newest, add `-s -- --version TAG` after `sh`, or set `$env:EZSH_VERSION = 'TAG'` before `irm`.
+
           ## Downloads
 
-          Prebuilt binaries for Windows, Linux and macOS (amd64 and arm64) are attached below, with `SHA256SUMS` to verify them (`sha256sum -c SHA256SUMS`).
-
-          **Building from source is still the recommended install.** The binaries aren't code-signed, so Windows SmartScreen and macOS Gatekeeper may block a downloaded copy until you allow it. A binary built on your own machine runs without warnings. See the [README](https://github.com/nware49/ezsh#install-build-from-source).
-
-          With a downloaded binary, set up shell integration yourself, for example `ezsh init bash --install` or `ezsh init powershell --install`.
+          Binaries for Windows, Linux and macOS (amd64 and arm64) are attached below, with `SHA256SUMS` to verify them (`sha256sum -c SHA256SUMS --ignore-missing`). A copy downloaded with a browser isn't code-signed and carries the browser's download mark, so SmartScreen or Gatekeeper asks before its first run; the install scripts above avoid that. After downloading one yourself, set up shell integration with `ezsh init <shell> --install`.
           EOF
+            sed -i "s/TAG/$TAG/g" ../notes.md
             gh release create "$TAG" ezsh-* SHA256SUMS --verify-tag --title "$TAG" \
               --notes-file ../notes.md --generate-notes $prerelease
           fi
@@ -180,7 +195,7 @@ jobs:
           mkdir packs
           (cd npm-dist/linux-x64 && npm pack --pack-destination ../../packs)
           (cd npm-dist/ezsh && npm pack --pack-destination ../../packs)
-          npm install -g --prefix "$RUNNER_TEMP/npm-smoke" --no-audit --no-fund packs/*.tgz
+          npm install -g --prefix "$RUNNER_TEMP/npm-smoke" --no-audit --no-fund ./packs/*.tgz
           "$RUNNER_TEMP/npm-smoke/bin/ezsh" --version | grep -x "ezsh $TAG"
 
       - name: Publish

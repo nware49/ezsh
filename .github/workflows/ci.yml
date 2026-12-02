@@ -173,7 +173,7 @@ jobs:
           node npm/build.mjs --tag "$tag" --dist dist --out npm-dist --allow-missing
           mkdir packs
           for d in npm-dist/*/; do (cd "$d" && npm pack --pack-destination ../../packs); done
-          npm install -g --no-audit --no-fund packs/*.tgz
+          npm install -g --no-audit --no-fund ./packs/*.tgz
 
       - name: Run through npm's launcher (bash)
         shell: bash

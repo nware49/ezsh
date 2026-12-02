@@ -34,10 +34,40 @@ ezsh never sends a Bash command to PowerShell.
 
 ---
 
+## Install
+
+**macOS, Linux and WSL:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nware49/ezsh/main/scripts/install.sh | sh
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/nware49/ezsh/main/scripts/install.ps1 | iex
+```
+
+The installer picks the build for your computer, checks it against the
+release's checksums, installs it for your user only (no administrator
+rights) and sets up [shell integration](#shell-integration-recommended).
+Then open a new terminal (on Windows, `ezsh` already works in the same
+window) and ask for something:
+
+```bash
+ezsh show me the ten largest files here
+```
+
+You can also install with `npm install -g ezsh`, with `go install`, or by
+building from source: see [More ways to install](#more-ways-to-install).
+
+---
+
 ## Contents
 
-- [Install (build from source)](#install-build-from-source)
+- [Install](#install)
 - [Quick start](#quick-start)
+- [More ways to install](#more-ways-to-install)
 - [Shell integration](#shell-integration-recommended)
 - [Examples: Windows, WSL, Linux, macOS](#examples)
 - [Models and providers](#models-and-providers)
@@ -48,97 +78,27 @@ ezsh never sends a Bash command to PowerShell.
 
 ---
 
-## Install (build from source)
-
-ezsh is a single Go program. Building it yourself is the recommended install.
-
-**Why build it yourself?** Windows SmartScreen and macOS Gatekeeper block
-programs that were *downloaded* and aren't code-signed. They spot downloads by
-the "Mark of the Web" (Windows) or the quarantine flag (macOS) that browsers
-attach to downloaded files. A binary compiled on your own machine has neither,
-so it runs without warnings and without a code-signing certificate.
-
-You need [Go 1.26 or newer](https://go.dev/dl/) and Git.
-
-### Windows (PowerShell)
-
-```powershell
-winget install GoLang.Go Git.Git        # if you don't have them; then open a new terminal
-git clone https://github.com/nware49/ezsh.git
-cd ezsh
-powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
-```
-
-`build.ps1` compiles `ezsh.exe` into `%LOCALAPPDATA%\Programs\ezsh`, adds that
-folder to your **user** PATH, and sets up
-[shell integration](#shell-integration-recommended) for PowerShell (and for
-Git Bash, if Git for Windows is installed). It needs no administrator rights.
-Open a new terminal afterwards. Pass `-NoShellSetup` to leave your profiles
-alone.
-
-If you'd rather do it by hand:
-
-```powershell
-go build -trimpath -o "$env:LOCALAPPDATA\Programs\ezsh\ezsh.exe" ./cmd/ezsh
-```
-
-Then add that folder to your PATH yourself.
-
-### Linux, WSL and macOS
-
-```bash
-git clone https://github.com/nware49/ezsh.git
-cd ezsh
-./scripts/install.sh            # builds into ~/.local/bin (PREFIX=/usr/local for system-wide)
-```
-
-`install.sh` also sets up [shell integration](#shell-integration-recommended)
-for your login shell and for any other bash, zsh or fish whose profile already
-exists. Pass `--no-shell-setup` (or set `EZSH_NO_SHELL_SETUP=1`) to skip that.
-
-You can also run `go install github.com/nware49/ezsh/cmd/ezsh@latest`, which
-installs into `$(go env GOPATH)/bin`.
-
-> **WSL:** build ezsh *inside* WSL to get the Linux binary. The Windows
-> `ezsh.exe` and the Linux `ezsh` are separate builds, and you can have both.
-
-**Locked-down corporate machines:**
-
-- AppLocker or Windows Defender Application Control (WDAC) may still refuse
-  unsigned programs in user-writable folders, even ones you built yourself. Ask
-  IT to allow-list the binary or sign it with your organisation's certificate.
-- If `go` can't download modules through your proxy, set `GOPROXY` (for
-  example `go env -w GOPROXY=direct`) or ask IT for the company Go proxy.
-
----
-
 ## Quick start
 
-1. **Have a model ready.** The recommended local model is Gemma 4 E4B,
-   [`ggml-org/gemma-4-E4B-it-GGUF`](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF).
-   It's small and quick, which suits short, frequent requests. Install
-   [Ollama](https://ollama.com/download), then pull it from Hugging Face:
+1. **Install** ezsh with the command [above](#install).
 
-   ```bash
-   ollama pull hf.co/ggml-org/gemma-4-E4B-it-GGUF
-   ```
+2. **Choose a model.**
+   - **Local (the default):** install [Ollama](https://ollama.com/download).
+     The first time you ask ezsh something, it offers to download the
+     recommended model, Gemma 4 E4B
+     ([`ggml-org/gemma-4-E4B-it-GGUF`](https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF)).
+     It's small and quick, which suits short, frequent requests. To download
+     it yourself, run `ezsh models --pull`, or
+     `ollama pull hf.co/ggml-org/gemma-4-E4B-it-GGUF`.
+   - **Cloud, through a sign-in you already have:**
+     [Codex](#codex-cloud-models-through-your-existing-sign-in) or
+     [Claude](#claude-your-claude-plan-through-claude-code). Run
+     `ezsh config set provider codex` (or `claude`).
 
-   Or skip this and use [Codex](#codex-cloud-models-through-your-existing-sign-in)
-   or [Claude](#claude-your-claude-plan-through-claude-code) instead
-   (`ezsh -p codex ...`, `ezsh -p claude ...`).
-
-2. **Check that everything is found:**
+3. **Check that everything is found:**
 
    ```bash
    ezsh doctor
-   ```
-
-3. **Pick your default model.** If Gemma is your only Ollama model, ezsh uses
-   it automatically. Otherwise it lists your installed models and asks on
-   first use. You can also set it directly:
-
-   ```bash
-   ezsh models --set hf.co/ggml-org/gemma-4-E4B-it-GGUF
    ```
 
 4. **Ask for something**, either one-shot or in an interactive session:
@@ -148,6 +108,132 @@ installs into `$(go env GOPATH)/bin`.
    ezsh
    ```
 
+   Or type a request at your normal prompt and press **Ctrl+G**.
+
+If you have several Ollama models, ezsh asks which one to use the first time.
+Change it later with `ezsh models --set NAME`, or `/model` in a session.
+
+---
+
+## More ways to install
+
+### What the install scripts do
+
+- They download the latest [release](https://github.com/nware49/ezsh/releases)
+  for your OS and CPU (x64 or ARM64) and check it against the release's
+  `SHA256SUMS`. Nothing is installed if the check fails.
+- They install it for your user: `~/.local/bin/ezsh`, or
+  `%LOCALAPPDATA%\Programs\ezsh\ezsh.exe`, which is added to your user PATH.
+- They set up [shell integration](#shell-integration-recommended).
+- **No SmartScreen or Gatekeeper prompt.** Windows SmartScreen and macOS
+  Gatekeeper ask before running an unsigned program that carries the
+  "downloaded from the internet" mark: the Mark of the Web on Windows, the
+  quarantine flag on macOS. Browsers add that mark; `curl` and PowerShell's
+  `Invoke-WebRequest` don't. CI checks this on every change.
+
+Options:
+
+| | macOS, Linux, WSL | Windows (set before `irm ... \| iex`) |
+|---|---|---|
+| A specific version | `curl ... \| sh -s -- --version v1.0.0` | `$env:EZSH_VERSION = 'v1.0.0'` |
+| Don't edit shell profiles | `curl ... \| sh -s -- --no-shell-setup` | `$env:EZSH_NO_SHELL_SETUP = '1'` |
+| Install somewhere else | `curl ... \| PREFIX=/opt/ezsh sh` (installs into `/opt/ezsh/bin`) | `$env:EZSH_INSTALL_DIR = 'C:\Tools\ezsh'` |
+| Leave PATH alone | (it's never changed) | `$env:EZSH_NO_PATH = '1'` |
+
+**To read the script before running it:**
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/nware49/ezsh/main/scripts/install.sh
+less install.sh
+sh install.sh
+```
+
+```powershell
+irm https://raw.githubusercontent.com/nware49/ezsh/main/scripts/install.ps1 -OutFile install.ps1
+notepad install.ps1
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+**Updating:** run the install command again (or `npm update -g ezsh`). ezsh
+keeps its saved shell-integration scripts up to date by itself.
+
+**Uninstalling:** run `ezsh init <shell> --uninstall` for each shell you set
+up (`ezsh init cmd --uninstall` for Command Prompt), then delete the
+program. Your settings are in `~/.config/ezsh` (`%APPDATA%\ezsh` on Windows).
+
+### npm
+
+```bash
+npm install -g ezsh
+ezsh init bash --install      # your shell: bash, zsh, fish or powershell
+```
+
+- npm installs only the build for your computer, from one of the package's
+  optional dependencies (`@ezsh/linux-x64`, `@ezsh/win32-x64`, and so on).
+  Installing with optional dependencies turned off (`--omit=optional`) leaves
+  the program out.
+- npm doesn't run setup scripts, so set up
+  [shell integration](#shell-integration-recommended) with the second
+  command. For Command Prompt, run `ezsh init cmd --install`.
+
+### Go
+
+```bash
+go install github.com/nware49/ezsh/cmd/ezsh@latest
+ezsh init bash --install      # your shell
+```
+
+This installs into `$(go env GOPATH)/bin` and needs Go 1.26 or newer.
+
+### Build from source
+
+A program you compile yourself never carries the download mark either. You
+need [Go 1.26 or newer](https://go.dev/dl/) and Git.
+
+**Windows (PowerShell):**
+
+```powershell
+winget install GoLang.Go Git.Git        # if you don't have them; then open a new terminal
+git clone https://github.com/nware49/ezsh.git
+cd ezsh
+powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
+```
+
+`build.ps1` compiles `ezsh.exe` into `%LOCALAPPDATA%\Programs\ezsh`, adds that
+folder to your user PATH, and sets up shell integration for PowerShell (and
+for Git Bash, if Git for Windows is installed). Pass `-NoShellSetup` to leave
+your profiles alone.
+
+**Linux, WSL and macOS:**
+
+```bash
+git clone https://github.com/nware49/ezsh.git
+cd ezsh
+./scripts/install.sh            # builds this clone into ~/.local/bin
+```
+
+Run from a clone, `install.sh` builds that clone instead of downloading a
+release (`--download` makes it download anyway).
+
+> **WSL:** install ezsh *inside* WSL to get the Linux program. The Windows
+> `ezsh.exe` and the Linux `ezsh` are separate, and you can have both.
+
+**Locked-down corporate machines:**
+
+- AppLocker or Windows Defender Application Control (WDAC) may still refuse
+  unsigned programs in user-writable folders, however they got there. Ask IT
+  to allow-list the program or sign it with your organisation's certificate.
+- If `go` can't download modules through your proxy, set `GOPROXY` (for
+  example `go env -w GOPROXY=direct`) or ask IT for the company Go proxy.
+
+### Download a binary yourself
+
+Each [release](https://github.com/nware49/ezsh/releases) has the program for
+every platform, with `SHA256SUMS` to check it (`sha256sum -c SHA256SUMS
+--ignore-missing`). A copy you download with a browser carries the download
+mark, so SmartScreen or Gatekeeper asks before its first run. Put it on your
+PATH and run `ezsh init <shell> --install`.
+
 ---
 
 ## Shell integration (recommended)
@@ -156,10 +242,12 @@ Shell integration makes approved commands run **in your current shell
 session**, and adds the Ctrl+G key binding. **The installers set it up for
 you**, so there's nothing to add by hand:
 
-- `build.ps1` (Windows): PowerShell 7 and Windows PowerShell profiles, plus
-  `~/.bashrc` for Git Bash when Git for Windows is installed.
+- `install.ps1` and `build.ps1` (Windows): PowerShell 7 and Windows
+  PowerShell profiles, plus `~/.bashrc` for Git Bash when Git for Windows is
+  installed.
 - `install.sh` (Linux, macOS, WSL): your login shell (`$SHELL`), plus any other
   bash, zsh or fish whose profile already exists.
+- With npm or `go install`, run `ezsh init <shell> --install` once yourself.
 
 Each one saves the integration script and adds a marked block that loads it
 to the shell's profile:
@@ -172,7 +260,7 @@ to the shell's profile:
 ```
 
 - Running the installer again updates the block instead of adding another
-  one, and refreshes the saved script for the new build.
+  one.
 - An older `eval "$(ezsh init bash)"` (or similar) line in the same profile is
   commented out, so the integration isn't loaded twice.
 - To set it up for another shell yourself: `ezsh init <shell> --install`
@@ -183,9 +271,13 @@ to the shell's profile:
 
 **Why a saved script?** Profiles load a saved file instead of running
 `ezsh init` in every new shell. On Windows, antivirus can hold up each launch
-of `ezsh.exe` for seconds, so ezsh.exe starts only when you use it. The saved
-script doesn't update itself: rerun the installer (or `ezsh init <shell>
---install`) after you update ezsh or change `ui.keybinding`.
+of `ezsh.exe` for seconds, so ezsh.exe starts only when you use it.
+
+- ezsh rewrites the saved script itself whenever it has been updated or
+  moved, so updating through npm or any other way needs no extra step.
+- If the saved script points at an ezsh that no longer exists, it uses the
+  `ezsh` on your PATH instead.
+- After you change `ui.keybinding`, run `ezsh init <shell> --install` again.
 
 **What changes with integration:**
 
@@ -418,7 +510,9 @@ All settings are described in the [user guide](docs/USER_GUIDE.md#configuration-
 | WSL2 can't reach Ollama running on Windows | Turn on WSL [mirrored networking](https://learn.microsoft.com/windows/wsl/networking#mirrored-mode-networking), or set `OLLAMA_HOST=0.0.0.0` for the Windows Ollama app. ezsh tries the Windows host address automatically. |
 | `Codex is not signed in` | Run `codex login`; check with `codex login status`. |
 | The wrong shell is detected | Run `ezsh env` to see how it was detected. Override with `--shell pwsh` or `shell.override`, or enable [shell integration](#shell-integration-recommended), which reports the shell exactly. |
-| PowerShell blocks `scripts\build.ps1` | `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1` (applies to that one run only). |
+| PowerShell says running scripts is disabled (your profile, `install.ps1` or `build.ps1`) | The execution policy is `Restricted` or `AllSigned`. `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` allows scripts you write or install yourself; `powershell -ExecutionPolicy Bypass -File <script>` runs one script once. |
+| `the ezsh program for <platform> is not installed` (npm) | npm left out the optional dependency that holds the program. Reinstall without `--omit=optional`: `npm install -g ezsh`. |
+| `no models are available from ollama` | Run `ezsh models --pull` to download the recommended model, or `ollama pull <model>`. |
 | `cd` from ezsh didn't stick | Enable [shell integration](#shell-integration-recommended). |
 | New terminal windows open slowly | If your profile runs `ezsh init ...`, load a [saved script](#shell-integration-recommended) instead. If `Measure-Command { ezsh.exe --version }` takes more than a fraction of a second, something on the machine is delaying each start of `ezsh.exe`, usually antivirus scanning it, and every ezsh request pays that cost too. Ask whoever manages the machine. |
 | Colors look wrong / odd symbols | `--no-color`, `NO_COLOR=1`, or `EZSH_ASCII=1` for ASCII-only symbols. |

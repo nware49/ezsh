@@ -12,7 +12,7 @@ internal/
   proc/                   cross-platform process inspection and tree killing
   config/                 TOML config, defaults (default.toml), validation, set/get
   provider/               Provider interface, typed errors, registry
-    ollama/  codex/  openai/
+    ollama/  codex/  claude/  openai/
   schema/                 response JSON Schema and lenient parser
   prompt/                 system prompt and shell rules, message building
   conversation/           bounded history and per-terminal persistence
@@ -22,6 +22,9 @@ internal/
   shellinit/              `ezsh init` scripts (scripts/*) and key bindings
   eval/                   corpus loader, offline corpus test, live model evaluation
 testdata/corpus/          natural-language requests with correct commands per shell
+scripts/                  install.sh and install.ps1 (download a release, or build
+                          a clone with install.sh), build.ps1 (build on Windows)
+npm/                      npm packaging: build.mjs and the ezsh package's launcher
 docs/                     architecture, user guide, this file
 ```
 
@@ -63,15 +66,52 @@ git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3
    `arm64`), static (`CGO_ENABLED=0`), with the tag stamped in as the version,
    named `ezsh-<tag>-<os>-<arch>[.exe]`, plus `SHA256SUMS`. A smoke test checks
    that the Linux binary reports the tag.
-3. **Release:** creates the GitHub Release with a Downloads section and
+3. **Release:** creates the GitHub Release with an install section and
    GitHub's generated change list. Tags with a hyphen (`v1.2.3-rc1`) become
    pre-releases.
+4. **npm:** builds the packages with `npm/build.mjs` (one per platform,
+   `@ezsh/<os>-<cpu>`, holding its binary, then `ezsh`, which lists them as
+   optional dependencies and starts the matching one), installs the Linux one
+   as a smoke test, and publishes them with
+   [provenance](https://docs.npmjs.com/generating-provenance-statements),
+   platform packages first. Pre-releases get the `next` dist-tag. Versions
+   already on npm are skipped, so rerunning is safe.
+5. **Verify:** runs `install.sh` and `install.ps1` on Ubuntu, macOS and
+   Windows, as the README shows them, and checks they install the new tag.
+
+**npm setup (once):** the npm job only warns until it has a token.
+
+1. On npmjs.com, create the `ezsh` organization (free for public packages),
+   which owns the `@ezsh` scope for the platform packages.
+2. Create an access token that can publish the `ezsh` package and the
+   `@ezsh` organization's packages. CI can't enter a one-time password, so the
+   token must work without one.
+3. Add it to the repository as the Actions secret `NPM_TOKEN`
+   (Settings → Secrets and variables → Actions).
+
+After the first publish you can switch to npm's
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) for each
+package and delete the token.
 
 To use your own notes, replace the generated ones afterwards with
 `gh release edit v1.2.3 --notes-file notes.md`. If a release for the tag
 already exists, the workflow keeps its notes and only uploads the binaries,
 replacing any with the same name. To rebuild the assets for an existing tag,
 run the workflow by hand (Actions → release → Run workflow) and enter the tag.
+
+### What CI checks in the installers and packages
+
+CI checks the distribution on Linux, macOS and Windows on every push:
+
+- **installers:** runs `install.sh` from a clone (builds it) and piped into
+  `sh` (downloads the latest release), and `install.ps1` through
+  `Invoke-Expression` in Windows PowerShell 5.1 and again in PowerShell 7.
+  It fails if the installed program carries the macOS quarantine flag or the
+  Windows Mark of the Web.
+- **npm package:** builds the packages for the runner's platform with
+  `node npm/build.mjs --tag v0.0.0-ci --allow-missing`, installs them with
+  npm, and runs `ezsh` through npm's shims in bash, PowerShell 7 and Command
+  Prompt. ezsh must still detect the right shell behind node.
 
 ## Testing
 
