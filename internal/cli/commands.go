@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -111,7 +112,8 @@ func saveInit(shell, script string) int {
 	fmt.Println("Saved", path)
 	fmt.Printf("Load it from %s with this line, in place of any `ezsh init %s` line:\n", profile, shell)
 	fmt.Println("  " + line)
-	fmt.Printf("Run `ezsh init %s --save` again after you update ezsh or change ui.keybinding.\n", shell)
+	fmt.Println("ezsh keeps this file up to date itself when ezsh is updated or moved.")
+	fmt.Printf("Run `ezsh init %s --save` again after you change ui.keybinding.\n", shell)
 	return 0
 }
 
@@ -346,11 +348,13 @@ func (a *App) printEnv(notes bool) {
 	}
 }
 
-// cmdModels lists models: `ezsh models [--provider p] [--set NAME]`.
+// cmdModels lists models: `ezsh models [--provider p] [--set NAME]`, or
+// downloads one with `ezsh models --pull [NAME]`.
 func (a *App) cmdModels() int {
 	fs := newFlagSet("models")
 	set := fs.String("set", "", "save NAME as the default model for the provider")
 	prov := fs.String("provider", "", "provider to list (default: current)")
+	pull := fs.Bool("pull", false, "download a model with Ollama: `models --pull [NAME]` (default: "+ollama.RecommendedModel+")")
 	if err := fs.Parse(reorderFlags(a.opts.Args)); err != nil {
 		return 2
 	}
@@ -361,6 +365,9 @@ func (a *App) cmdModels() int {
 	if err != nil {
 		a.printError(err)
 		return 2
+	}
+	if *pull {
+		return a.cmdPull(p, fs.Args())
 	}
 	models, err := p.ListModels(context.Background())
 	if err != nil {
@@ -379,7 +386,7 @@ func (a *App) cmdModels() int {
 	if len(models) == 0 {
 		a.ui.Printf("%s\n", a.ui.Dim("no models found"))
 		if a.provider == "ollama" {
-			a.ui.Printf("%s\n", a.ui.Dim("install the recommended model with `ollama pull "+ollama.RecommendedModel+"`"))
+			a.ui.Printf("%s\n", a.ui.Dim("download the recommended model with `ezsh models --pull`"))
 		}
 		return 0
 	}
@@ -392,6 +399,37 @@ func (a *App) cmdModels() int {
 	}
 	if a.provider == "codex" && a.model() == "" {
 		a.ui.Printf("%s\n", a.ui.Dim("(no codex.model set: Codex uses its own default)"))
+	}
+	return 0
+}
+
+// cmdPull downloads a model with Ollama: `ezsh models --pull [NAME]`. With
+// no default model set yet, the downloaded one becomes the default.
+func (a *App) cmdPull(p provider.Provider, args []string) int {
+	op, ok := p.(*ollama.Provider)
+	if !ok {
+		a.ui.Errorf("%s --pull downloads models with Ollama; the current provider is %s (use --provider ollama)\n", a.ui.Red("x"), a.provider)
+		return 2
+	}
+	if len(args) > 1 {
+		a.ui.Errorf("usage: ezsh models --pull [NAME]\n")
+		return 2
+	}
+	name := ollama.RecommendedModel
+	if len(args) == 1 {
+		name = args[0]
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	id, err := a.pullModel(ctx, op, name)
+	if err != nil {
+		a.printError(err)
+		return 1
+	}
+	if a.model() == "" {
+		a.saveDefaultModel(id, true)
+	} else if a.model() != id {
+		a.ui.Printf("%s\n", a.ui.Dim("Make it the default with `ezsh models --set "+id+"`."))
 	}
 	return 0
 }
@@ -523,6 +561,9 @@ func (a *App) cmdDoctor() int {
 		if r.id == a.provider {
 			m := a.model()
 			switch {
+			case r.id == "ollama" && r.err == nil && len(r.models) == 0:
+				bad("no models installed", "download the recommended model with `ezsh models --pull`")
+				problems++
 			case m == "" && r.id != "codex" && r.id != "claude":
 				warn("no default model set — you'll be asked to pick one (or `ezsh models --set NAME`)")
 			case m != "" && r.err == nil:

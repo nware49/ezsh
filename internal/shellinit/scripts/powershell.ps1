@@ -6,11 +6,21 @@
 $global:__EzshBin = @@BIN@@
 $global:__EzshShell = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell' }
 
+# If ezsh has moved since this script was written (a package manager
+# update, a reinstall elsewhere), use the ezsh on PATH. Running it rewrites
+# the saved script with the new location.
+function global:__EzshLocate {
+    if (Test-Path -LiteralPath $global:__EzshBin -PathType Leaf) { return }
+    $c = Get-Command ezsh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($c) { $global:__EzshBin = $c.Source }
+}
+
 # ezsh [request...]: approved commands run here, in this PowerShell session,
 # so Set-Location, $env: changes and loaded modules persist.
 function global:ezsh {
     $resumeArgs = @()
     $passArgs = $args
+    __EzshLocate
     while ($true) {
         $h = [System.IO.Path]::GetTempFileName()
         & $global:__EzshBin --integration $global:__EzshShell --shell-version "$($PSVersionTable.PSVersion)" --shell-pid $PID --handoff $h @resumeArgs @passArgs
@@ -51,6 +61,7 @@ if (Get-Module -Name PSReadLine) {
         $line = $null; $cursor = $null
         [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
         if ([string]::IsNullOrWhiteSpace($line)) { return }
+        __EzshLocate
         $h = [System.IO.Path]::GetTempFileName()
         $env:EZSH_WIDGET_BUFFER = $line
         Write-Host ''

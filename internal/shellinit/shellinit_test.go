@@ -315,3 +315,58 @@ func TestIntegrationUnreadableHandoff(t *testing.T) {
 		}
 	}
 }
+
+// TestKeyFromScript: a saved script must report the key binding it was
+// generated with, so a refresh keeps it.
+func TestKeyFromScript(t *testing.T) {
+	for _, sh := range []string{"bash", "zsh", "fish", "powershell"} {
+		for _, key := range []string{"ctrl-g", "alt-e", "none"} {
+			s, err := Generate(sh, Options{Bin: "/x/ezsh", Key: key})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sh == "powershell" {
+				s = "\ufeff" + s // as saved
+			}
+			if got, ok := KeyFromScript(s); !ok || got != key {
+				t.Errorf("%s %s: got %q, %v", sh, key, got, ok)
+			}
+		}
+	}
+	if _, ok := KeyFromScript("# my own script\nalias ezsh=true\n"); ok {
+		t.Error("a file ezsh did not write was taken for an integration script")
+	}
+}
+
+// TestIntegrationFindsMovedBinary: when the binary a script was saved with
+// is gone (a package manager moved it), the wrapper uses the ezsh on PATH.
+func TestIntegrationFindsMovedBinary(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shells only")
+	}
+	for _, sh := range []string{"bash", "zsh", "fish"} {
+		if _, err := exec.LookPath(sh); err != nil {
+			t.Logf("%s not installed", sh)
+			continue
+		}
+		dir := t.TempDir()
+		script, _ := Generate(sh, Options{Bin: filepath.Join(dir, "gone", "ezsh"), Key: "none"})
+		initFile := filepath.Join(dir, "init")
+		os.WriteFile(initFile, []byte(script), 0o600)
+		pathDir := filepath.Join(dir, "bin")
+		os.Mkdir(pathDir, 0o700)
+		if err := os.Rename(fakeEzsh(t, false), filepath.Join(pathDir, "ezsh")); err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(dir, "target")
+		os.Mkdir(target, 0o700)
+		cmd := exec.Command(sh, "-c", "source "+initFile+"; ezsh go; echo PWD=$PWD")
+		cmd.Env = append(os.Environ(), "FAKE_CMD=cd "+target, "FAKE_LOG="+filepath.Join(dir, "log"),
+			"TMPDIR="+dir, "PATH="+pathDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		realTarget, _ := filepath.EvalSymlinks(target)
+		if err != nil || !strings.Contains(string(out), "PWD="+target) && !strings.Contains(string(out), "PWD="+realTarget) {
+			t.Errorf("%s: the ezsh on PATH was not used: %v\n%s", sh, err, out)
+		}
+	}
+}

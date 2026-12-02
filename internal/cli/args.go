@@ -189,7 +189,9 @@ Subcommands:
                      --save writes it to a file for your profile to load;
                      --install also adds it to your profile (the installers
                      do this for you); --uninstall removes it
-  models             list models for the current provider (--provider, --set NAME)
+  models             list models for the current provider (--provider, --set NAME);
+                     --pull [NAME] downloads one with Ollama (default: the
+                     recommended model, Gemma 4 E4B)
   env                show the detected environment (--json)
   config             config path | show | edit | init | get KEY | set KEY VALUE | keys
   check <command>    analyse a command's risk without a model (--shell NAME)

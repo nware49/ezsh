@@ -107,6 +107,7 @@ func Main(argv []string) int {
 		return 1
 	}
 	defer app.close()
+	app.refreshSavedScripts()
 	switch opts.Subcommand {
 	case "env":
 		return app.cmdEnv()
@@ -127,6 +128,19 @@ func Main(argv []string) int {
 		return app.repl()
 	}
 	return app.oneShot(opts.Request())
+}
+
+// refreshSavedScripts brings saved integration scripts up to date with this
+// build (see refreshSavedScripts in refresh.go). Failures are only logged:
+// the scripts that are there still work.
+func (a *App) refreshSavedScripts() {
+	paths, err := refreshSavedScripts(executablePath())
+	for _, p := range paths {
+		a.log.Info("updated the saved integration script for this ezsh", "path", p)
+	}
+	if err != nil {
+		a.log.Warn("could not update a saved integration script", "err", err)
+	}
 }
 
 func newApp(opts *Options) (*App, error) {
@@ -284,9 +298,14 @@ func (a *App) ensureModel(ctx context.Context) error {
 		return err
 	}
 	if len(models) == 0 {
+		if op, ok := p.(*ollama.Provider); ok && a.ui.Interactive() {
+			if done, err := a.offerRecommendedModel(ctx, op); done || err != nil {
+				return err
+			}
+		}
 		hint := "Install one first."
 		if a.provider == "ollama" {
-			hint = "Install one first. The recommended model: `ollama pull " + ollama.RecommendedModel + "`."
+			hint = "Download the recommended model with `ezsh models --pull`, or install any model with `ollama pull NAME`."
 		}
 		return &provider.Error{Kind: provider.ErrNoModel, Message: "no models are available from " + a.provider, Hint: hint}
 	}
@@ -312,6 +331,53 @@ func (a *App) ensureModel(ctx context.Context) error {
 	a.saveDefaultModel(m, false)
 	return nil
 }
+
+// offerRecommendedModel runs when Ollama has no models yet: it offers to
+// download the recommended model and makes it the default. It reports
+// whether a model is now selected.
+func (a *App) offerRecommendedModel(ctx context.Context, op *ollama.Provider) (bool, error) {
+	a.ui.Errorf("%s No models are installed in Ollama yet.\n", a.ui.Yellow("!"))
+	a.ui.Errorf("  The recommended model is Gemma 4 E4B (%s), a download of several GB.\n", ollama.RecommendedModel)
+	if !a.ui.Confirm("Download it now?") {
+		return false, nil
+	}
+	id, err := a.pullModel(ctx, op, ollama.RecommendedModel)
+	if err != nil {
+		return false, err
+	}
+	a.models[a.provider] = id
+	a.saveDefaultModel(id, true)
+	return true, nil
+}
+
+// pullModel downloads a model through Ollama with a progress line and
+// returns the name Ollama lists it under (e.g. with ":latest" added).
+func (a *App) pullModel(ctx context.Context, op *ollama.Provider, name string) (string, error) {
+	sp := a.ui.StartSpinner("downloading " + name)
+	err := op.Pull(ctx, name, func(pr ollama.PullProgress) {
+		msg := "downloading " + name
+		switch {
+		case pr.Total > 0:
+			msg += fmt.Sprintf(": %s of %s (%d%%)", gigabytes(pr.Completed), gigabytes(pr.Total), pr.Completed*100/pr.Total)
+		case pr.Status != "":
+			msg += ": " + pr.Status
+		}
+		sp.Update(msg)
+	})
+	sp.Stop()
+	if err != nil {
+		return "", err
+	}
+	a.ui.Errorf("%s Downloaded %s\n", a.ui.Green(a.ui.Sym("✓", "ok")), a.ui.Bold(name))
+	if models, err := op.ListModels(ctx); err == nil {
+		if m, ok := provider.FindModel(models, name); ok {
+			return m.ID, nil
+		}
+	}
+	return name, nil
+}
+
+func gigabytes(n int64) string { return fmt.Sprintf("%.2f GB", float64(n)/1e9) }
 
 // saveDefaultModel persists the model as the provider's default.
 func (a *App) saveDefaultModel(model string, announce bool) {

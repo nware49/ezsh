@@ -3,6 +3,16 @@
 # or save it once with `ezsh init bash --save` and source the file it names.
 __ezsh_bin=@@BIN@@
 
+# If ezsh has moved since this script was written (a package manager
+# update, a reinstall elsewhere), use the ezsh on PATH. Running it rewrites
+# the saved script with the new location.
+__ezsh_locate() {
+  [ -x "$__ezsh_bin" ] && return 0
+  local __ezsh_p
+  __ezsh_p="$(type -P ezsh)" && [ -n "$__ezsh_p" ] && __ezsh_bin="$__ezsh_p"
+  return 0
+}
+
 # ezsh [request...]: approved commands run here, in this shell session, so
 # cd, variables, aliases and functions behave as if you typed the command.
 # The handoff file is read by Bash itself, not by a `cat` found on PATH: in
@@ -10,6 +20,7 @@ __ezsh_bin=@@BIN@@
 ezsh() {
   local __ezsh_h __ezsh_c __ezsh_rc
   local -a __ezsh_resume=()
+  __ezsh_locate
   while :; do
     __ezsh_h="$(@@MKTEMP@@ "${TMPDIR:-/tmp}/ezsh.XXXXXX")" || return 1
     "$__ezsh_bin" --integration bash --shell-version "$BASH_VERSION" --shell-pid "$$" --handoff "$__ezsh_h" "${__ezsh_resume[@]}" "$@"
@@ -42,6 +53,7 @@ ezsh() {
 __ezsh_widget() {
   [ -n "$READLINE_LINE" ] || return
   local __ezsh_h
+  __ezsh_locate
   __ezsh_h="$(@@MKTEMP@@ "${TMPDIR:-/tmp}/ezsh.XXXXXX")" || return
   "$__ezsh_bin" --integration bash --shell-version "$BASH_VERSION" --shell-pid "$$" --widget --handoff "$__ezsh_h" -- "$READLINE_LINE" </dev/tty >/dev/tty 2>&1
   if [ -s "$__ezsh_h" ]; then

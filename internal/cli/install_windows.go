@@ -20,7 +20,7 @@ const autoRunKey = `Software\Microsoft\Command Processor`
 // adding `doskey /macrofile=...` to the current user's AutoRun value. It
 // asks first and preserves any existing AutoRun commands.
 func cmdInstall(bin string, uninstall bool) int {
-	macroFile := filepath.Join(config.StateDir(), "ezsh.doskey")
+	macroFile := filepath.Join(config.StateDir(), cmdMacroFile)
 	loader := `doskey /macrofile="` + macroFile + `"`
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, autoRunKey, registry.QUERY_VALUE|registry.SET_VALUE)
 	if err != nil {
@@ -32,7 +32,7 @@ func cmdInstall(bin string, uninstall bool) int {
 	parts := []string{}
 	for _, p := range strings.Split(current, "&") {
 		p = strings.TrimSpace(p)
-		if p != "" && !strings.Contains(strings.ToLower(p), "ezsh.doskey") {
+		if p != "" && !strings.Contains(strings.ToLower(p), cmdMacroFile) {
 			parts = append(parts, p)
 		}
 	}
