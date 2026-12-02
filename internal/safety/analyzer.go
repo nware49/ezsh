@@ -181,7 +181,10 @@ func (a *analysis) evalCmd(c *cmd, p *pipeline, stage int) bool {
 	if a.funcs[c.Name] {
 		return true // calls a function defined in the same command; its body was analysed
 	}
-	a.commands[strings.Trim(c.Raw, `"'`)] = c.Family
+	if c.Name != "[expression]" {
+		// $x.Prop / $_.Length statements are values, not programs to look up on PATH
+		a.commands[strings.Trim(c.Raw, `"'`)] = c.Family
+	}
 
 	r := &rc{a: a, c: c, p: p, stage: stage}
 	matched := false

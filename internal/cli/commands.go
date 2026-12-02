@@ -519,7 +519,7 @@ func (a *App) cmdDoctor() int {
 		if r.id == a.provider {
 			m := a.model()
 			switch {
-			case m == "" && r.id != "codex":
+			case m == "" && r.id != "codex" && r.id != "claude":
 				warn("no default model set — you'll be asked to pick one (or `ezsh models --set NAME`)")
 			case m != "" && r.err == nil:
 				if _, found := provider.FindModel(r.models, m); !found {

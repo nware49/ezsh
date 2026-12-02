@@ -4,7 +4,7 @@
 # Edit with `ezsh config edit`, or set single keys with
 # `ezsh config set ollama.model gpt-oss:20b`.
 
-# Provider used for generation: "ollama", "codex" or "openai".
+# Provider used for generation: "ollama", "codex", "claude" or "openai".
 provider = "ollama"
 
 [ollama]
@@ -32,6 +32,21 @@ reasoning_effort = "low"
 # Codex config profile to use (-p). Empty = none.
 profile = ""
 # Fallback model list if `codex app-server` model listing is unavailable.
+models = []
+
+[claude]
+# Claude Code CLI executable. ezsh runs `claude -p` with no tools; Claude Code
+# handles sign-in itself, so requests count toward your Claude plan's usage.
+binary = "claude"
+# Model passed with --model: haiku, sonnet, opus, or a full model name.
+# Empty = Claude Code's own default. haiku is fastest and uses the least of your limits.
+model = "haiku"
+# Effort level (--effort): low, medium, high, xhigh, max. Empty = CLI default.
+effort = "low"
+# Hide ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN from the CLI so it always uses
+# your claude.ai subscription sign-in instead of pay-per-token API billing.
+subscription_only = true
+# Extra model names to offer in `ezsh models --provider claude`.
 models = []
 
 [openai]

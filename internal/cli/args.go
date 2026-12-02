@@ -195,7 +195,7 @@ Subcommands:
   version            print the version
 
 Options:
-  -p, --provider NAME   ollama, codex or openai
+  -p, --provider NAME   ollama, codex, claude or openai
   -m, --model NAME      model to use for this run
   -s, --shell NAME      target shell: pwsh, powershell, cmd, bash, zsh, fish, sh
   -c, --config PATH     use another config file

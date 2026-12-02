@@ -19,6 +19,7 @@ import (
 	"github.com/nware49/ezsh/internal/engine"
 	"github.com/nware49/ezsh/internal/env"
 	"github.com/nware49/ezsh/internal/provider"
+	"github.com/nware49/ezsh/internal/provider/claude"
 	"github.com/nware49/ezsh/internal/provider/codex"
 	"github.com/nware49/ezsh/internal/provider/ollama"
 	"github.com/nware49/ezsh/internal/provider/openai"
@@ -218,6 +219,10 @@ func (a *App) registerProviders() {
 		Binary: a.cfg.Codex.Binary, ReasoningEffort: a.cfg.Codex.ReasoningEffort, Profile: a.cfg.Codex.Profile,
 		FallbackModels: a.cfg.Codex.Models, CacheDir: config.CacheDir(), ClientVersion: VersionString(),
 	}))
+	a.reg.Register(claude.New(claude.Config{
+		Binary: a.cfg.Claude.Binary, Effort: a.cfg.Claude.Effort,
+		SubscriptionOnly: a.cfg.Claude.SubscriptionOnly, ExtraModels: a.cfg.Claude.Models,
+	}))
 	a.reg.Register(openai.New(openai.Config{BaseURL: a.cfg.OpenAI.BaseURL, APIKeyEnv: a.cfg.OpenAI.APIKeyEnv}))
 }
 
@@ -265,7 +270,7 @@ func (a *App) engine() (*engine.Engine, error) {
 // ensureModel makes sure a model is selected for providers that need one,
 // asking the user to pick from the discovered list on first use.
 func (a *App) ensureModel(ctx context.Context) error {
-	if a.provider == "codex" || a.model() != "" {
+	if a.provider == "codex" || a.provider == "claude" || a.model() != "" {
 		return nil
 	}
 	p, err := a.currentProvider()
