@@ -183,8 +183,13 @@ jobs:
           test "$rc" -eq 3
           ezsh env --json | node -e 'const e = JSON.parse(require("fs").readFileSync(0, "utf8")); if (e.shell.name !== "bash") { console.error("detected " + e.shell.name); process.exit(1) }'
 
+      - name: Detection notes (on failure)
+        if: failure()
+        shell: bash
+        run: ezsh env
+
       - name: Run through npm's launcher (PowerShell 7)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         shell: pwsh
         run: |
           $v = ezsh --version
@@ -196,7 +201,7 @@ jobs:
           if ($e.shell.name -ne 'pwsh') { throw "detected $($e.shell.name)" }
 
       - name: Run through npm's launcher (Command Prompt)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && !cancelled()
         shell: cmd
         run: |
           call ezsh env --json > env.json || exit /b 1

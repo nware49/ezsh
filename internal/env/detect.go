@@ -145,11 +145,13 @@ func walkProcessTree(p Probe, e *Environment) (ShellInfo, bool) {
 			// chain: bash -> sh (npm's shim) -> node -> ezsh. Use the shell that
 			// started the shim. (Elsewhere the shim execs node and is gone.)
 			if sh == Sh && child == "node" && e.OS.Family == "windows" {
-				if parent, err := p.Process(info.PPID); err == nil {
-					if psh, pvariant := ParseShell(parent.BaseName()); psh != Unknown && psh != Sh {
-						e.Notes = append(e.Notes, fmt.Sprintf("found %q (pid %d) above npm's sh launcher (pid %d)", parent.BaseName(), info.PPID, pid))
-						return ShellInfo{Name: psh, Variant: pvariant, Path: parent.Exe, DetectedBy: "process", PID: info.PPID}, true
-					}
+				if parent, err := p.Process(info.PPID); err != nil {
+					e.Notes = append(e.Notes, fmt.Sprintf("sh (pid %d) above node: cannot read its parent %d: %v", pid, info.PPID, err))
+				} else if psh, pvariant := ParseShell(parent.BaseName()); psh != Unknown && psh != Sh {
+					e.Notes = append(e.Notes, fmt.Sprintf("found %q (pid %d) above npm's sh launcher (pid %d)", parent.BaseName(), info.PPID, pid))
+					return ShellInfo{Name: psh, Variant: pvariant, Path: parent.Exe, DetectedBy: "process", PID: info.PPID}, true
+				} else {
+					e.Notes = append(e.Notes, fmt.Sprintf("sh (pid %d) above node was started by %q (pid %d, %s)", pid, parent.BaseName(), info.PPID, parent.Exe))
 				}
 			}
 			if name == "busybox" {
