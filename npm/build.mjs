@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCOPE = "@ezsh";
 const REPO = "nware49/ezsh";
+const LICENSE = path.join(here, "..", "LICENSE");
 
 // npm's process.platform / process.arch, and Go's GOOS / GOARCH.
 const TARGETS = [
@@ -47,6 +48,7 @@ function parseArgs(argv) {
 
 const common = (version) => ({
   version,
+  license: "MIT",
   homepage: "https://github.com/" + REPO + "#readme",
   repository: { type: "git", url: "git+https://github.com/" + REPO + ".git" },
   bugs: { url: "https://github.com/" + REPO + "/issues" },
@@ -77,6 +79,7 @@ function main() {
     const bin = path.join(dir, "bin", "ezsh" + ext);
     fs.copyFileSync(src, bin);
     fs.chmodSync(bin, 0o755);
+    fs.copyFileSync(LICENSE, path.join(dir, "LICENSE"));
     writeJSON(path.join(dir, "package.json"), {
       name,
       description: `The ezsh program for ${t.os} ${t.cpu}. Install the ezsh package instead: npm install -g ezsh`,
@@ -102,6 +105,7 @@ function main() {
   fs.copyFileSync(path.join(here, "ezsh", "bin", "ezsh.js"), path.join(main, "bin", "ezsh.js"));
   fs.chmodSync(path.join(main, "bin", "ezsh.js"), 0o755);
   fs.copyFileSync(path.join(here, "ezsh", "README.md"), path.join(main, "README.md"));
+  fs.copyFileSync(LICENSE, path.join(main, "LICENSE"));
   writeJSON(path.join(main, "package.json"), {
     name: "ezsh",
     description: "Describe what you want; get the right command for the shell you're actually in.",

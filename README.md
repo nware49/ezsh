@@ -75,6 +75,7 @@ building from source: see [More ways to install](#more-ways-to-install).
 - [Configuration](#configuration)
 - [Troubleshooting](#troubleshooting)
 - [Documentation](#documentation)
+- [License](#license)
 
 ---
 
@@ -532,3 +533,9 @@ All settings are described in the [user guide](docs/USER_GUIDE.md#configuration-
 
 The project status and its known limits are listed in the
 [architecture document](docs/ARCHITECTURE.md#13-implementation-status).
+
+---
+
+## License
+
+ezsh is released under the [MIT License](LICENSE).

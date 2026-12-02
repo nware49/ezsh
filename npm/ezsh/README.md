@@ -28,3 +28,5 @@ from one of its optional dependencies (`@ezsh/linux-x64`, `@ezsh/win32-x64`,
 and so on). Installing with optional dependencies turned off leaves it out.
 
 Full documentation: https://github.com/nware49/ezsh
+
+MIT License.
