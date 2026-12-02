@@ -192,6 +192,12 @@ func TestAvailability(t *testing.T) {
 	if len(issues) != 1 || !strings.Contains(issues[0].Message, "jq") {
 		t.Errorf("pwsh issues = %+v", issues)
 	}
+	ps51 := envFor(env.PowerShell, "windows", "5.1", "windows")
+	v51 := NewValidator(ps51, false)
+	v51.LookPath = func(string) bool { return false }
+	if issues := v51.Availability(Analyze("Get-ChildItem -Recurse -File | Where-Object { $_.Length -gt 100MB }; $x.Count", ContextFrom(ps51))); len(issues) != 0 {
+		t.Errorf("expressions reported as missing utilities: %+v", issues)
+	}
 	wsl := envFor(env.Bash, "linux", "5.2", "gnu")
 	wsl.WSL = &env.WSLInfo{Version: 2, Interop: true}
 	vw := NewValidator(wsl, false)

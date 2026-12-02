@@ -25,6 +25,7 @@ type Config struct {
 	Provider   string           `toml:"provider"`
 	Ollama     OllamaConfig     `toml:"ollama"`
 	Codex      CodexConfig      `toml:"codex"`
+	Claude     ClaudeConfig     `toml:"claude"`
 	OpenAI     OpenAIConfig     `toml:"openai"`
 	Generation GenerationConfig `toml:"generation"`
 	Shell      ShellConfig      `toml:"shell"`
@@ -59,6 +60,21 @@ type CodexConfig struct {
 	ReasoningEffort string   `toml:"reasoning_effort"`
 	Profile         string   `toml:"profile"`
 	Models          []string `toml:"models"`
+}
+
+// ClaudeConfig configures the Claude Code CLI provider.
+type ClaudeConfig struct {
+	Binary string `toml:"binary"`
+	// Model is passed with --model: an alias (haiku, sonnet, opus) or a full
+	// model name. Empty uses Claude Code's own default.
+	Model string `toml:"model"`
+	// Effort is passed with --effort (low, medium, high, xhigh, max); empty = CLI default.
+	Effort string `toml:"effort"`
+	// SubscriptionOnly removes ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN from
+	// the CLI's environment, so requests use your claude.ai sign-in (plan
+	// usage) and never fall back to pay-per-token API billing.
+	SubscriptionOnly bool     `toml:"subscription_only"`
+	Models           []string `toml:"models"`
 }
 
 // OpenAIConfig configures any OpenAI-compatible endpoint.
@@ -140,6 +156,12 @@ func Default() *Config {
 			Binary:          "codex",
 			ReasoningEffort: "low",
 		},
+		Claude: ClaudeConfig{
+			Binary:           "claude",
+			Model:            "haiku",
+			Effort:           "low",
+			SubscriptionOnly: true,
+		},
 		OpenAI: OpenAIConfig{
 			BaseURL:   "https://api.openai.com/v1",
 			APIKeyEnv: "OPENAI_API_KEY",
@@ -162,7 +184,7 @@ func Default() *Config {
 }
 
 // Providers are the known provider IDs.
-var Providers = []string{"ollama", "codex", "openai"}
+var Providers = []string{"ollama", "codex", "claude", "openai"}
 
 // Validate checks enumerations and ranges.
 func (c *Config) Validate() error {
@@ -196,6 +218,9 @@ func (c *Config) Validate() error {
 	if !contains([]string{"", "low", "medium", "high", "max", "true", "false"}, strings.ToLower(c.Ollama.Think)) {
 		errs = append(errs, fmt.Sprintf("ollama.think = %q must be low, medium, high, max, true, false or empty", c.Ollama.Think))
 	}
+	if !contains([]string{"", "low", "medium", "high", "xhigh", "max"}, strings.ToLower(c.Claude.Effort)) {
+		errs = append(errs, fmt.Sprintf("claude.effort = %q must be low, medium, high, xhigh, max or empty", c.Claude.Effort))
+	}
 	if !contains([]string{"auto", "always", "never"}, c.UI.Color) {
 		errs = append(errs, fmt.Sprintf("ui.color = %q must be auto, always or never", c.UI.Color))
 	}
@@ -219,6 +244,8 @@ func (c *Config) ModelFor(provider string) string {
 		return c.Ollama.Model
 	case "codex":
 		return c.Codex.Model
+	case "claude":
+		return c.Claude.Model
 	case "openai":
 		return c.OpenAI.Model
 	}
@@ -232,6 +259,8 @@ func (c *Config) SetModelFor(provider, model string) {
 		c.Ollama.Model = model
 	case "codex":
 		c.Codex.Model = model
+	case "claude":
+		c.Claude.Model = model
 	case "openai":
 		c.OpenAI.Model = model
 	}

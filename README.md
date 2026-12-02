@@ -11,8 +11,8 @@ For each command it does three things before anything can run:
 - **Asks you first**: you review the command and run, copy, edit or cancel it.
 
 It works with local models through [Ollama](https://ollama.com), with cloud models
-through your existing [Codex](https://developers.openai.com/codex) sign-in, or with
-any OpenAI-compatible API.
+through your existing [Codex](https://developers.openai.com/codex) or
+[Claude Code](https://code.claude.com) sign-in, or with any OpenAI-compatible API.
 
 ```text
 PS C:\Users\dev\Projects> ezsh find all files larger than 100MB
@@ -256,6 +256,7 @@ same terminal for 30 minutes (configurable).
 |---|---|---|
 | `ollama` (default) | Your locally installed Ollama models, discovered automatically | `ollama pull <model>` |
 | `codex` | Cloud models through your **existing Codex CLI sign-in** | `codex login` |
+| `claude` | Claude models through your **existing Claude Code sign-in** (counts toward your Claude plan's usage, not API billing) | Sign in once by running `claude` |
 | `openai` | Any OpenAI-compatible `/v1/chat/completions` API (OpenAI, OpenRouter, LM Studio, vLLM, llama.cpp server, ...) | Set `OPENAI_API_KEY`, or the variable named in `openai.api_key_env` |
 
 - **Switch providers and models:**
@@ -283,6 +284,26 @@ toward your plan's Codex usage limits.
 
 Expect each request to take a few seconds longer than with a direct API.
 Lowering `codex.reasoning_effort` helps.
+
+### Claude: your Claude plan through Claude Code
+
+ezsh runs `claude -p` (print mode) with structured output (`--json-schema`),
+**every tool disabled** (`--tools ""`), no MCP servers, no settings files, no
+saved session and an empty working directory. Claude Code signs in by itself;
+ezsh never reads its credentials.
+
+- Requests count toward your Claude Pro/Max/Team **plan usage limits**.
+- `claude.subscription_only = true` (the default) hides `ANTHROPIC_API_KEY`
+  and `ANTHROPIC_AUTH_TOKEN` from the CLI, so it can't switch to pay-per-token
+  API billing behind your back.
+- The default model is `haiku`, which is the fastest and uses the least of your
+  limits. Use `ezsh models --provider claude` to see `sonnet` and `opus`.
+- `ezsh doctor` shows which plan you're signed in with.
+
+```bash
+ezsh config set provider claude
+ezsh models --set haiku          # or sonnet / opus
+```
 
 ### Local models
 

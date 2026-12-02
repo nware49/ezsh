@@ -183,7 +183,7 @@ func (a *App) banner() {
 	label := a.provider
 	if m := a.model(); m != "" {
 		label += "/" + m
-	} else if a.provider == "codex" {
+	} else if a.provider == "codex" || a.provider == "claude" {
 		label += " (default model)"
 	}
 	u.Printf("%s %s %s %s\n", u.Bold("ezsh"), u.Dim(VersionString()), u.Dim("·"), u.Dim(a.env.Summary()+" · "+label))
@@ -289,7 +289,7 @@ func (a *App) slash(line string) bool {
 func (u *UI) Print(s string) { fmt.Fprint(u.out, s) }
 
 const slashHelp = `  /model [name] [--default]   list models, or switch (optionally save as default)
-  /provider [name]            show or switch provider (ollama, codex, openai)
+  /provider [name]            show or switch provider (ollama, codex, claude, openai)
   /shell [name]               show or change the target shell
   /env                        show the detected environment
   /history                    show this conversation

@@ -15,7 +15,7 @@ import (
 
 // Provider is a model backend.
 type Provider interface {
-	// ID is the stable identifier ("ollama", "codex", "openai").
+	// ID is the stable identifier ("ollama", "codex", "claude", "openai").
 	ID() string
 	// Status reports reachability/authentication without generating.
 	Status(ctx context.Context) Status
