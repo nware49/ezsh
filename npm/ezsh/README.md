@@ -8,7 +8,7 @@ It explains each command, rates its risk with its own rules, and asks you
 before anything runs.
 
 ```bash
-npm install -g ezsh
+npm install -g @nware49/ezsh
 ezsh init bash --install     # or zsh, fish, powershell; `ezsh init cmd --install` for Command Prompt
 ezsh doctor
 ezsh find all files larger than 100MB

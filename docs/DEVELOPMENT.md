@@ -24,7 +24,7 @@ internal/
 testdata/corpus/          natural-language requests with correct commands per shell
 scripts/                  install.sh and install.ps1 (download a release, or build
                           a clone with install.sh), build.ps1 (build on Windows)
-npm/                      npm packaging: build.mjs and the ezsh package's launcher
+npm/                      npm packaging: build.mjs and the @nware49/ezsh launcher
 docs/                     architecture, user guide, this file
 ```
 
@@ -70,12 +70,13 @@ git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3
    GitHub's generated change list. Tags with a hyphen (`v1.2.3-rc1`) become
    pre-releases.
 4. **npm:** builds the packages with `npm/build.mjs` (one per platform,
-   `ezsh-<os>-<cpu>`, holding its binary, then `ezsh`, which lists them as
+   `ezsh-<os>-<cpu>`, holding its binary, then `@nware49/ezsh`, which lists them as
    optional dependencies and starts the matching one), installs the Linux one
    as a smoke test, and publishes them with
    [provenance](https://docs.npmjs.com/generating-provenance-statements),
    platform packages first. Pre-releases get the `next` dist-tag. Versions
-   already on npm are skipped, so rerunning is safe.
+   already on npm are skipped, so rerunning is safe. Versions npm stages
+   for approval are listed in a warning (see below).
 5. **Verify:** runs `install.sh` and `install.ps1` on Ubuntu, macOS and
    Windows, as the README shows them, and checks they install the new tag.
 
@@ -86,14 +87,35 @@ git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3
    `ezsh-darwin-x64`, `ezsh-darwin-arm64`, `ezsh-win32-x64` and
    `ezsh-win32-arm64`. They are unscoped, so no organization is needed (the
    `ezsh` organization name belongs to someone else).
-2. Create an access token that can publish new packages from that account.
-   CI can't enter a one-time password, so the token must work without one.
+2. Create a granular access token with read and write access to all
+   packages (the packages don't exist until the first publish, so a token
+   limited to selected packages can't create them).
 3. Add it to the repository as the Actions secret `NPM_TOKEN`
    (Settings → Secrets and variables → Actions).
 
-After the first publish you can switch to npm's
-[trusted publishing](https://docs.npmjs.com/trusted-publishers) for each
-package and delete the token.
+**Two-factor authentication and staged publishing.** CI can't type a
+one-time password, so what happens on publish depends on the token:
+
+- **Token with "bypass two-factor authentication":** CI publishes directly.
+- **Token without it:** npm *stages* each package: it is uploaded but stays
+  hidden (the registry shows a `0.0.0-stage` placeholder for a new package)
+  until you approve it. The npm job lists the staged versions in a warning.
+  Approve them with npm 12 or later:
+
+  ```bash
+  npm login
+  npm stage list                  # the staged versions and their ids
+  npm stage approve <id>          # asks for your one-time password; once per package
+  ```
+
+  Approve the platform packages before `@nware49/ezsh`.
+
+Once the packages exist, npm's
+[trusted publishing](https://docs.npmjs.com/trusted-publishers) can replace
+the token: for each package, run
+`npm trust github <package> --file release.yml --repo nware49/ezsh --allow-publish`,
+then delete the `NPM_TOKEN` secret. The job already requests the
+`id-token: write` permission this needs.
 
 To use your own notes, replace the generated ones afterwards with
 `gh release edit v1.2.3 --notes-file notes.md`. If a release for the tag

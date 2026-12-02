@@ -5,22 +5,25 @@
 //
 // It writes one package per platform (ezsh-linux-x64, ...), each holding
 // that platform's ezsh binary and limited to it with "os" and "cpu", and the
-// ezsh package itself, which lists them all as optionalDependencies so npm
+// main package, @nware49/ezsh, which lists them all as optionalDependencies so npm
 // installs only the matching one, plus bin/ezsh.js to start it.
 //
 // The binaries are found by their release names, dist/ezsh-<tag>-<os>-<arch>[.exe].
 // --allow-missing skips platforms without one (CI builds only its own).
 // It prints the package directories in the order to publish them: the
-// platform packages first, so the ezsh package never points at missing ones.
+// platform packages first, so @nware49/ezsh never points at missing ones.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-// The platform packages are named ezsh-<os>-<cpu>. They are unscoped
-// because the npm organization "ezsh" (and so the @ezsh scope) belongs to
-// someone else.
+// The package people install. npm won't accept a plain "ezsh" (too
+// similar to esm and ejs), so it lives in the maintainer's scope; the
+// command it installs is still `ezsh`.
+const MAIN = "@nware49/ezsh";
+// The platform packages are named ezsh-<os>-<cpu>, unscoped: the npm
+// organization "ezsh" (and so the @ezsh scope) belongs to someone else.
 const PREFIX = "ezsh-";
 const REPO = "nware49/ezsh";
 const LICENSE = path.join(here, "..", "LICENSE");
@@ -85,7 +88,7 @@ function main() {
     fs.copyFileSync(LICENSE, path.join(dir, "LICENSE"));
     writeJSON(path.join(dir, "package.json"), {
       name,
-      description: `The ezsh program for ${t.os} ${t.cpu}. Install the ezsh package instead: npm install -g ezsh`,
+      description: `The ezsh program for ${t.os} ${t.cpu}. Install the ezsh package instead: npm install -g @nware49/ezsh`,
       ...common(version),
       os: [t.os],
       cpu: [t.cpu],
@@ -95,8 +98,8 @@ function main() {
     fs.writeFileSync(
       path.join(dir, "README.md"),
       `# ${name}\n\nThe [ezsh](https://github.com/${REPO}) program for ${t.os} ${t.cpu}.\n\n` +
-        "Don't install this package directly. Install `ezsh`, which picks the right one for your computer:\n\n" +
-        "```\nnpm install -g ezsh\n```\n"
+        "Don't install this package directly. Install `@nware49/ezsh`, which picks the right one for your computer:\n\n" +
+        "```\nnpm install -g @nware49/ezsh\n```\n"
     );
     optional[name] = version;
     order.push(dir);
@@ -110,7 +113,7 @@ function main() {
   fs.copyFileSync(path.join(here, "ezsh", "README.md"), path.join(main, "README.md"));
   fs.copyFileSync(LICENSE, path.join(main, "LICENSE"));
   writeJSON(path.join(main, "package.json"), {
-    name: "ezsh",
+    name: MAIN,
     description: "Describe what you want; get the right command for the shell you're actually in.",
     ...common(version),
     keywords: ["shell", "cli", "terminal", "powershell", "bash", "zsh", "fish", "llm", "ollama", "natural-language"],
