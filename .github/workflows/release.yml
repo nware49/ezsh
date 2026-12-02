@@ -1,0 +1,147 @@
+name: release
+
+# Cuts a GitHub Release when a version tag is pushed:
+#   git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3
+# Tests run on every OS first; then binaries for every platform are built
+# with the version stamped in and attached with SHA256SUMS. If a release for
+# the tag already exists (e.g. you wrote the notes by hand first), its notes
+# are kept and only the binaries are uploaded, replacing any old ones.
+# Tags with a hyphen (v1.2.3-rc1) are published as pre-releases.
+# Run it by hand (Actions > release > Run workflow) to rebuild an existing tag.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and release (e.g. v0.3.0)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Install zsh and fish (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh fish
+
+      - name: Install fish (macOS)
+        if: runner.os == 'macOS'
+        run: brew install fish
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -count=1 ./...
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Check the tag
+        run: |
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) echo "::error::'$TAG' is not a version tag (expected vX.Y.Z)"; exit 1 ;;
+          esac
+          git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null || { echo "::error::tag $TAG not found on GitHub"; exit 1; }
+
+      - name: Build all targets
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p dist
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os=${target%/*}; arch=${target#*/}; ext=""
+            [ "$os" = windows ] && ext=.exe
+            GOOS=$os GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X github.com/nware49/ezsh/internal/cli.Version=$TAG" \
+              -o "dist/ezsh-$TAG-$os-$arch$ext" ./cmd/ezsh
+            echo "built $target"
+          done
+          cd dist && sha256sum ezsh-* > SHA256SUMS && cat SHA256SUMS
+
+      - name: Smoke test
+        run: |
+          out="$(dist/ezsh-$TAG-linux-amd64 --version)"
+          echo "$out"
+          case "$out" in
+            *"$TAG"*) ;;
+            *) echo "::error::binary reports '$out', expected $TAG"; exit 1 ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists: keeping its notes, uploading binaries."
+            gh release upload "$TAG" ezsh-* SHA256SUMS --clobber
+          else
+            prerelease=""
+            case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+            cat > ../notes.md <<'EOF'
+          ## Downloads
+
+          Prebuilt binaries for Windows, Linux and macOS (amd64 and arm64) are attached below, with `SHA256SUMS` to verify them (`sha256sum -c SHA256SUMS`).
+
+          **Building from source is still the recommended install.** The binaries aren't code-signed, so Windows SmartScreen and macOS Gatekeeper may block a downloaded copy until you allow it. A binary built on your own machine runs without warnings. See the [README](https://github.com/nware49/ezsh#install-build-from-source).
+
+          With a downloaded binary, set up shell integration yourself, for example `ezsh init bash --install` or `ezsh init powershell --install`.
+          EOF
+            gh release create "$TAG" ezsh-* SHA256SUMS --verify-tag --title "$TAG" \
+              --notes-file ../notes.md --generate-notes $prerelease
+          fi
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "  " + .name)'
