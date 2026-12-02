@@ -804,8 +804,9 @@ the plan above, and the limits that remain.
     flag, so the unsigned binary runs without SmartScreen or Gatekeeper
     prompts, the same as a local build; CI checks this;
   - npm packages: one per platform (`@ezsh/<os>-<cpu>`) plus `ezsh`, whose
-    small Node launcher starts the matching binary. Shell detection already
-    skips `node`/`npx` parents;
+    small Node launcher starts the matching binary. Shell detection skips
+    `node`/`npx` parents, and on Windows looks past the `sh` that npm's
+    launcher leaves between Git Bash and node;
   - `go install` and building from source, as before.
 - **First-run model download.** With Ollama and no models, ezsh offers to
   pull the recommended model (Gemma 4 E4B from Hugging Face,
