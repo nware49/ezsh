@@ -33,7 +33,7 @@ or put `--` first (`ezsh -- init a repo here`).
 
 | Option | Meaning |
 |---|---|
-| `-p, --provider NAME` | `ollama`, `codex` or `openai`, for this run only. |
+| `-p, --provider NAME` | `ollama`, `codex`, `claude` or `openai`, for this run only. |
 | `-m, --model NAME` | The model for this run. |
 | `-s, --shell NAME` | Target shell: `pwsh`, `powershell` (5.1), `cmd`, `bash`, `zsh`, `fish`, `sh`. |
 | `-c, --config PATH` | Use another config file. |
@@ -123,12 +123,19 @@ it from your profile. The file is `init.ps1`, `init.bash`, `init.zsh` or
 Loading a saved file means opening a shell doesn't start ezsh. That matters on
 Windows, where antivirus can make each start of `ezsh.exe` slow, and it is
 the setup the README recommends for PowerShell. The file holds the path to
-the ezsh executable and the key binding, so run `--save` again after you
-update ezsh or change `ui.keybinding`. The installers do this for you.
+the ezsh executable and the key binding:
+
+- Whenever ezsh runs, it rewrites saved scripts that no longer match it,
+  for example after an update or when it has moved, keeping each one's key
+  binding. The Command Prompt macro file is kept up to date the same way.
+- If the saved path no longer exists, the script falls back to the `ezsh` on
+  your PATH, which then rewrites the script.
+- After you change `ui.keybinding`, run `--save` (or `--install`) again.
 
 `--install` saves the script as `--save` does, then adds a marked block that
-loads it to the shell's profile. `scripts\build.ps1` and `scripts/install.sh`
-run this for you.
+loads it to the shell's profile. The install scripts (`install.sh`,
+`install.ps1`, `build.ps1`) run this for you; after `npm install -g ezsh` or
+`go install`, run it yourself.
 
 | Shell | Profile it edits |
 |---|---|
@@ -156,11 +163,18 @@ For CMD:
   there.
 - `--uninstall` removes it.
 
-### `ezsh models [--provider NAME] [--set NAME]`
+### `ezsh models [--provider NAME] [--set NAME | --pull [NAME]]`
 
 Lists the models a provider offers, with size, context length and
 capabilities. `--set` saves the provider's default model. Ollama names can be
 abbreviated when unique, e.g. `gemma4` for `gemma4-31b-it:q4-16k`.
+
+`--pull` downloads a model through Ollama, showing progress. Without NAME it
+downloads the recommended model, Gemma 4 E4B
+(`hf.co/ggml-org/gemma-4-E4B-it-GGUF`). If no default model is set yet, the
+downloaded model becomes the default. When Ollama has no models at all, an
+interactive `ezsh` offers to do this for you the first time you ask for
+something.
 
 ### `ezsh env [--json]`
 
@@ -325,7 +339,7 @@ noticeable fraction of a second; with integration, no probe is needed.
 | Setting | Default |
 |---|---|
 | `ollama.host` | `$OLLAMA_HOST`, else `http://localhost:11434`. Values like `0.0.0.0:11434` are fine. |
-| `ollama.model` | Picked on first use from your installed models. |
+| `ollama.model` | Picked on first use from your installed models. Recommended: Gemma 4 E4B, installed with `ollama pull hf.co/ggml-org/gemma-4-E4B-it-GGUF`. |
 | `ollama.think` | Lowest level the model supports. `gpt-oss` accepts `low`/`medium`/`high`; others take `true`/`false`. |
 | `ollama.num_ctx` | 8192 |
 | `ollama.load_timeout` | 3 minutes for the first token. Large models can take a while to load. |
@@ -384,7 +398,7 @@ commented copy of every setting.
 
 | Key | Default | Description |
 |---|---|---|
-| `provider` | `ollama` | `ollama`, `codex` or `openai` |
+| `provider` | `ollama` | `ollama`, `codex`, `claude` or `openai` |
 | `ollama.host` | `""` | Server URL. Empty means `$OLLAMA_HOST`, else localhost. |
 | `ollama.model` | `""` | Default model. Empty means ask on first use. |
 | `ollama.keep_alive` | `10m` | How long Ollama keeps the model loaded |

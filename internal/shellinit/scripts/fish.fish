@@ -3,12 +3,24 @@
 # or save it once with `ezsh init fish --save` and source the file it names.
 set -g __ezsh_bin @@BIN@@
 
+# If ezsh has moved since this script was written (a package manager
+# update, a reinstall elsewhere), use the ezsh on PATH. Running it rewrites
+# the saved script with the new location.
+function __ezsh_locate
+    test -x "$__ezsh_bin"; and return 0
+    set -l p (command -s ezsh)
+    and test -n "$p[1]"
+    and set -g __ezsh_bin $p[1]
+    return 0
+end
+
 # ezsh [request...]: approved commands run here, in this shell session.
 function ezsh --description 'Turn natural language into shell commands'
     set -l resume
     set -l pass $argv
     set -l tmp /tmp
     set -q TMPDIR; and set tmp $TMPDIR
+    __ezsh_locate
     while true
         set -l h (@@MKTEMP@@ $tmp/ezsh.XXXXXX); or return 1
         $__ezsh_bin --integration fish --shell-version $FISH_VERSION --shell-pid $fish_pid --handoff $h $resume $pass
@@ -41,6 +53,7 @@ end
 function __ezsh_widget
     set -l buf (commandline | string collect)
     test -n "$buf"; or return
+    __ezsh_locate
     set -l tmp /tmp
     set -q TMPDIR; and set tmp $TMPDIR
     set -l h (@@MKTEMP@@ $tmp/ezsh.XXXXXX); or return

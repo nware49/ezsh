@@ -107,6 +107,22 @@ func SavedName(shell string) (string, error) {
 	return "", fmt.Errorf("unsupported shell %q (supported: %s)", shell, strings.Join(Shells, ", "))
 }
 
+// keyLineRe finds the comment that each template puts above its key binding.
+var keyLineRe = regexp.MustCompile(`(?m)^# ((?:ctrl|alt|meta)[-+][a-z]): turn the text on the prompt into a command`)
+
+// KeyFromScript returns the key binding a generated script installs ("none"
+// if it has none). ok is false if script is not an ezsh integration script.
+func KeyFromScript(script string) (key string, ok bool) {
+	script = strings.TrimPrefix(script, "\ufeff")
+	if !strings.Contains(script, "ezsh shell integration for") {
+		return "", false
+	}
+	if m := keyLineRe.FindStringSubmatch(script); m != nil {
+		return m[1], true
+	}
+	return "none", true
+}
+
 // SourceLine returns the profile file to edit and the line that loads a
 // saved script from path.
 func SourceLine(shell, path string) (profile, line string) {

@@ -1,3 +1,5 @@
 dist/
 *.exe
 /ezsh
+npm-dist/
+packs/

@@ -508,15 +508,21 @@ documented as a possible future opt-in.
 
 ### 7.1 Two execution modes
 
-**A. Integrated mode (recommended).** You add one line to your shell profile:
+**A. Integrated mode (recommended).** The installers, or
+`ezsh init <shell> --install`, save the integration script and add a marked
+block that loads it to the shell's profile:
 
-| Shell | Profile line |
+| Shell | What loads it |
 |---|---|
-| Bash | `eval "$(ezsh init bash)"` |
-| zsh | `eval "$(ezsh init zsh)"` |
-| fish | `ezsh init fish \| source` |
-| PowerShell | `. "$env:LOCALAPPDATA\ezsh\init.ps1"`, a script saved by `ezsh init powershell --save` (or `scripts\build.ps1`) |
-| CMD | `ezsh init cmd --install` registers a `doskey` macro through the `HKCU\Software\Microsoft\Command Processor\AutoRun` key (asks first) |
+| Bash, zsh, fish | A block in `~/.bashrc`, `~/.zshrc` or `config.fish` that sources `init.bash`, `init.zsh` or `init.fish` from the state directory. `eval "$(ezsh init bash)"` also works, but starts ezsh in every new shell. |
+| PowerShell | A block in the profile(s) that dot-sources `%LOCALAPPDATA%\ezsh\init.ps1` |
+| CMD | `ezsh init cmd --install` registers a `doskey` macro file through the `HKCU\Software\Microsoft\Command Processor\AutoRun` key (asks first) |
+
+Each time ezsh runs, it rewrites saved scripts that no longer match the
+running build (after an update, or when it has moved), keeping their key
+binding. A saved script whose ezsh path no longer exists falls back to the
+`ezsh` on PATH. So no install method, including package managers, needs a
+step after an update.
 
 Running `ezsh init` from the profile starts ezsh in every new shell. That is
 cheap on Linux and macOS, but on Windows antivirus can delay each start of an
@@ -789,6 +795,23 @@ All five phases are done. These are the places where the result differs from
 the plan above, and the limits that remain.
 
 **Changes from the plan:**
+
+- **Distribution (v1.0).** Instead of winget and Scoop manifests, ezsh ships:
+  - one-line install scripts (`scripts/install.sh` for `curl | sh`,
+    `scripts/install.ps1` for `irm | iex`) that download the release for the
+    computer, check `SHA256SUMS` and set up shell integration. Files fetched
+    by `curl` and `Invoke-WebRequest` carry no Mark of the Web or quarantine
+    flag, so the unsigned binary runs without SmartScreen or Gatekeeper
+    prompts, the same as a local build; CI checks this;
+  - npm packages: one per platform (`@ezsh/<os>-<cpu>`) plus `ezsh`, whose
+    small Node launcher starts the matching binary. Shell detection skips
+    `node`/`npx` parents, and on Windows looks past the `sh` that npm's
+    launcher leaves between Git Bash and node;
+  - `go install` and building from source, as before.
+- **First-run model download.** With Ollama and no models, ezsh offers to
+  pull the recommended model (Gemma 4 E4B from Hugging Face,
+  `hf.co/ggml-org/gemma-4-E4B-it-GGUF`) through `/api/pull`, and
+  `ezsh models --pull` does it on request.
 
 - **No chroma, no atotto/clipboard.**
   - Highlighting uses a small built-in, shell-aware highlighter in the 16 ANSI

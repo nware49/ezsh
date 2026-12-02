@@ -3,12 +3,23 @@
 # or save it once with `ezsh init zsh --save` and source the file it names.
 typeset -g __ezsh_bin=@@BIN@@
 
+# If ezsh has moved since this script was written (a package manager
+# update, a reinstall elsewhere), use the ezsh on PATH. Running it rewrites
+# the saved script with the new location.
+__ezsh_locate() {
+  [[ -x $__ezsh_bin ]] && return 0
+  local __ezsh_p
+  __ezsh_p="$(whence -p ezsh)" && [[ -n $__ezsh_p ]] && __ezsh_bin=$__ezsh_p
+  return 0
+}
+
 # ezsh [request...]: approved commands run here, in this shell session, so
 # cd, variables, aliases and functions behave as if you typed the command.
 ezsh() {
   local __ezsh_h __ezsh_c __ezsh_rc
   local -a __ezsh_resume
   __ezsh_resume=()
+  __ezsh_locate
   while true; do
     __ezsh_h="$(@@MKTEMP@@ "${TMPDIR:-/tmp}/ezsh.XXXXXX")" || return 1
     "$__ezsh_bin" --integration zsh --shell-version "$ZSH_VERSION" --shell-pid "$$" --handoff "$__ezsh_h" "${__ezsh_resume[@]}" "$@"
@@ -41,6 +52,7 @@ ezsh() {
 __ezsh_widget() {
   [[ -n $BUFFER ]] || return
   local __ezsh_h
+  __ezsh_locate
   __ezsh_h="$(@@MKTEMP@@ "${TMPDIR:-/tmp}/ezsh.XXXXXX")" || return
   zle -I
   "$__ezsh_bin" --integration zsh --shell-version "$ZSH_VERSION" --shell-pid "$$" --widget --handoff "$__ezsh_h" -- "$BUFFER" </dev/tty >/dev/tty 2>&1

@@ -24,6 +24,10 @@ import (
 // DefaultHost is used when neither config nor OLLAMA_HOST set one.
 const DefaultHost = "http://localhost:11434"
 
+// RecommendedModel is the local model suggested when none is installed:
+// Gemma 4 E4B, pulled from Hugging Face (ggml-org/gemma-4-E4B-it-GGUF).
+const RecommendedModel = "hf.co/ggml-org/gemma-4-E4B-it-GGUF"
+
 // Config configures the provider.
 type Config struct {
 	// Host is the base URL (already resolved; see ResolveHost).
@@ -718,4 +722,128 @@ func rootCause(err error) error {
 		}
 		err = u
 	}
+}
+
+// PullProgress reports how far a model download has got. Total is 0 until
+// Ollama knows the size.
+type PullProgress struct {
+	Status           string
+	Completed, Total int64
+}
+
+type pullLine struct {
+	Status    string `json:"status"`
+	Digest    string `json:"digest"`
+	Total     int64  `json:"total"`
+	Completed int64  `json:"completed"`
+	Error     string `json:"error"`
+}
+
+// pullIdleTimeout bounds the wait between progress lines while pulling.
+var pullIdleTimeout = 2 * time.Minute
+
+// Pull downloads a model with Ollama's /api/pull, calling progress (if not
+// nil) as it goes. A model name like hf.co/user/repo pulls a GGUF from
+// Hugging Face.
+func (p *Provider) Pull(ctx context.Context, model string, progress func(PullProgress)) error {
+	base, err := p.baseURL(ctx)
+	if err != nil {
+		return p.unavailable(err)
+	}
+	body, err := json.Marshal(map[string]any{"model": model, "name": model, "stream": true})
+	if err != nil {
+		return err
+	}
+	cctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		wdMu    sync.Mutex
+		stalled bool
+	)
+	watchdog := time.AfterFunc(pullIdleTimeout, func() {
+		wdMu.Lock()
+		stalled = true
+		wdMu.Unlock()
+		cancel()
+	})
+	defer watchdog.Stop()
+	stalledErr := func() error {
+		wdMu.Lock()
+		defer wdMu.Unlock()
+		if !stalled {
+			return nil
+		}
+		return provider.Errorf(provider.ErrTimeout, "Check your network connection, then try again.",
+			"downloading %s stalled (no progress for %s)", model, pullIdleTimeout)
+	}
+
+	req, err := http.NewRequestWithContext(cctx, http.MethodPost, base+"/api/pull", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := p.client.Do(req)
+	if err != nil {
+		if e := stalledErr(); e != nil {
+			return e
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return p.classify(err, model)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return p.statusErr(resp, model)
+	}
+
+	// Each layer reports its own size and progress; add them up.
+	type layer struct{ completed, total int64 }
+	layers := map[string]layer{}
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for sc.Scan() {
+		watchdog.Reset(pullIdleTimeout)
+		line := bytes.TrimSpace(sc.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		var l pullLine
+		if err := json.Unmarshal(line, &l); err != nil {
+			continue
+		}
+		if l.Error != "" {
+			kind := provider.ErrBadResponse
+			if lower := strings.ToLower(l.Error); strings.Contains(lower, "not found") || strings.Contains(lower, "does not exist") {
+				kind = provider.ErrModelNotFound
+			}
+			return provider.Errorf(kind, "Check the model name, and that Ollama can reach the internet.",
+				"Ollama could not download %s: %s", model, l.Error)
+		}
+		if l.Digest != "" && l.Total > 0 {
+			layers[l.Digest] = layer{l.Completed, l.Total}
+		}
+		if l.Status == "success" {
+			return nil
+		}
+		if progress != nil {
+			var done, total int64
+			for _, ly := range layers {
+				done += ly.completed
+				total += ly.total
+			}
+			progress(PullProgress{Status: l.Status, Completed: done, Total: total})
+		}
+	}
+	if e := stalledErr(); e != nil {
+		return e
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err := sc.Err(); err != nil {
+		return provider.Errorf(provider.ErrBadResponse, "", "reading Ollama's download progress: %v", err)
+	}
+	return provider.Errorf(provider.ErrBadResponse, "Run `ollama pull "+model+"` to see what went wrong.",
+		"Ollama stopped before %s finished downloading", model)
 }

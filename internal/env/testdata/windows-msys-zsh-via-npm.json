@@ -1,0 +1,11 @@
+{
+  "probe": {
+    "os": "windows", "parent": 90, "win_version": [10, 0, 26100],
+    "env": {"MSYSTEM": "UCRT64", "SHELL": "/usr/bin/zsh"},
+    "procs": [
+      {"PID": 90, "PPID": 80, "Name": "node.exe", "Exe": "C:\\Program Files\\nodejs\\node.exe"},
+      {"PID": 80, "PPID": 70, "Name": "sh.exe", "Exe": "C:\\msys64\\usr\\bin\\sh.exe"}
+    ]
+  },
+  "expect": {"shell": "zsh", "variant": "msys", "detected_by": "process"}
+}
