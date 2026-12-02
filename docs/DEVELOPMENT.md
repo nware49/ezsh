@@ -47,6 +47,32 @@ make cross                   # all six release targets into dist/
   `-ldflags "-X github.com/nware49/ezsh/internal/cli.Version=v1.2.3"`.
   Without it, ezsh reports `dev+<commit>`.
 
+## Releasing
+
+Push an annotated version tag from `main`:
+
+```bash
+git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3
+```
+
+`.github/workflows/release.yml` then does the rest:
+
+1. **Tests:** vet and the full test suite on Ubuntu, Windows and macOS. A
+   failure stops the release.
+2. **Build:** all six targets (`windows`, `linux`, `darwin` × `amd64`,
+   `arm64`), static (`CGO_ENABLED=0`), with the tag stamped in as the version,
+   named `ezsh-<tag>-<os>-<arch>[.exe]`, plus `SHA256SUMS`. A smoke test checks
+   that the Linux binary reports the tag.
+3. **Release:** creates the GitHub Release with a Downloads section and
+   GitHub's generated change list. Tags with a hyphen (`v1.2.3-rc1`) become
+   pre-releases.
+
+To use your own notes, replace the generated ones afterwards with
+`gh release edit v1.2.3 --notes-file notes.md`. If a release for the tag
+already exists, the workflow keeps its notes and only uploads the binaries,
+replacing any with the same name. To rebuild the assets for an existing tag,
+run the workflow by hand (Actions → release → Run workflow) and enter the tag.
+
 ## Testing
 
 ```bash
