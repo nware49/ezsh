@@ -145,3 +145,92 @@ jobs:
               --notes-file ../notes.md --generate-notes $prerelease
           fi
           gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "  " + .name)'
+
+  # Publishes the npm packages: one per platform holding its binary, then
+  # `ezsh`, which installs the matching one. Needs an npm token with publish
+  # rights in the NPM_TOKEN secret (see docs/DEVELOPMENT.md#releasing);
+  # without it this job only warns. Versions already on npm are skipped, so
+  # rerunning the workflow is safe.
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance: ties each package to this workflow run
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Build the packages
+        run: node npm/build.mjs --tag "$TAG" --dist dist --out npm-dist | tee npm-order.txt
+
+      - name: Smoke test
+        run: |
+          mkdir packs
+          (cd npm-dist/linux-x64 && npm pack --pack-destination ../../packs)
+          (cd npm-dist/ezsh && npm pack --pack-destination ../../packs)
+          npm install -g --prefix "$RUNNER_TEMP/npm-smoke" --no-audit --no-fund packs/*.tgz
+          "$RUNNER_TEMP/npm-smoke/bin/ezsh" --version | grep -x "ezsh $TAG"
+
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::warning::NPM_TOKEN is not set, so nothing was published to npm. See docs/DEVELOPMENT.md#releasing."
+            exit 0
+          fi
+          version="${TAG#v}"
+          disttag=latest
+          case "$TAG" in *-*) disttag=next ;; esac
+          while read -r dir; do
+            name="$(node -p "require('./$dir/package.json').name")"
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version is already on npm"
+              continue
+            fi
+            (cd "$dir" && npm publish --access public --provenance --tag "$disttag")
+          done < npm-order.txt
+
+  # The one-line installers, run as the README shows them, against the
+  # release just published.
+  verify:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: install.sh
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          # releases/latest skips pre-releases, so name those explicitly.
+          case "$TAG" in *-*) export EZSH_VERSION="$TAG" ;; esac
+          sh < scripts/install.sh
+          "$HOME/.local/bin/ezsh" --version | grep -x "ezsh $TAG"
+
+      - name: install.ps1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          if ($env:TAG -like '*-*') { $env:EZSH_VERSION = $env:TAG }
+          Get-Content -Raw scripts\install.ps1 | Invoke-Expression
+          $v = & (Join-Path $env:LOCALAPPDATA 'Programs\ezsh\ezsh.exe') --version
+          if ($v -ne "ezsh $env:TAG") { throw "installed $v, expected ezsh $env:TAG" }

@@ -142,6 +142,66 @@ jobs:
           if (Get-Item -LiteralPath $exe -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw 'ezsh.exe has the Mark of the Web' }
           if (-not (Get-Command ezsh -CommandType Function -ErrorAction SilentlyContinue)) { throw 'the integration was not loaded into this session' }
 
+  # The npm packages, built from this commit and installed with npm as users
+  # will: the launcher must start the native ezsh and pass its exit code
+  # through, and ezsh must still detect the shell behind node.
+  npm-package:
+    name: npm package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Build, pack and install
+        shell: bash
+        run: |
+          tag=v0.0.0-ci
+          ext=""; if [ "$RUNNER_OS" = Windows ]; then ext=.exe; fi
+          go build -trimpath -ldflags "-X github.com/nware49/ezsh/internal/cli.Version=$tag" \
+            -o "dist/ezsh-$tag-$(go env GOOS)-$(go env GOARCH)$ext" ./cmd/ezsh
+          node npm/build.mjs --tag "$tag" --dist dist --out npm-dist --allow-missing
+          mkdir packs
+          for d in npm-dist/*/; do (cd "$d" && npm pack --pack-destination ../../packs); done
+          npm install -g --no-audit --no-fund packs/*.tgz
+
+      - name: Run through npm's launcher (bash)
+        shell: bash
+        run: |
+          ezsh --version | grep -x 'ezsh v0.0.0-ci'
+          rc=0; ezsh check --shell bash 'rm -rf /' >/dev/null || rc=$?
+          test "$rc" -eq 3
+          ezsh env --json | node -e 'const e = JSON.parse(require("fs").readFileSync(0, "utf8")); if (e.shell.name !== "bash") { console.error("detected " + e.shell.name); process.exit(1) }'
+
+      - name: Run through npm's launcher (PowerShell 7)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = ezsh --version
+          if ($v -ne 'ezsh v0.0.0-ci') { throw "got $v" }
+          ezsh check --shell bash 'rm -rf /' | Out-Null
+          if ($LASTEXITCODE -ne 3) { throw "exit code $LASTEXITCODE, want 3" }
+          $LASTEXITCODE = 0
+          $e = ezsh env --json | ConvertFrom-Json
+          if ($e.shell.name -ne 'pwsh') { throw "detected $($e.shell.name)" }
+
+      - name: Run through npm's launcher (Command Prompt)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call ezsh env --json > env.json || exit /b 1
+          node -e "const e = JSON.parse(require('fs').readFileSync('env.json', 'utf8')); if (e.shell.name !== 'cmd') { console.error('detected ' + e.shell.name); process.exit(1) }"
+
   cross-compile:
     runs-on: ubuntu-latest
     steps:
