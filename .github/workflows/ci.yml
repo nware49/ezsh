@@ -73,6 +73,75 @@ jobs:
           if (-not (Get-Command ezsh -CommandType Function -ErrorAction SilentlyContinue)) { throw "$init did not define ezsh" }
           if ($global:__EzshBin -ne "$env:RUNNER_TEMP\ezsh-install\ezsh.exe") { throw "wrong ezsh path: $global:__EzshBin" }
 
+  # The one-line installers, run the way the README shows them, against the
+  # latest published release.
+  installers:
+    name: installers (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        if: runner.os == 'Linux'
+        with:
+          go-version-file: go.mod
+
+      - name: install.sh from a clone builds the clone (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ./scripts/install.sh --no-shell-setup
+          "$HOME/.local/bin/ezsh" --version | grep -v '^ezsh v[0-9]*\.[0-9]*\.[0-9]*$'
+
+      - name: install.sh piped into sh downloads the latest release
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          # $0 is "sh" here, exactly as with curl ... | sh.
+          sh < scripts/install.sh
+          bin="$HOME/.local/bin/ezsh"
+          "$bin" --version | grep '^ezsh v[0-9]'
+          grep -qs 'ezsh shell integration' ~/.bashrc ~/.zshrc ~/.config/fish/config.fish
+          if [ "$RUNNER_OS" = macOS ] && xattr -p com.apple.quarantine "$bin" 2>/dev/null; then
+            echo "::error::ezsh has the quarantine flag, so Gatekeeper would block it"; exit 1
+          fi
+          # A new interactive shell loads the integration.
+          if [ -f ~/.bashrc ] && grep -q 'ezsh shell integration' ~/.bashrc; then
+            bash -ic 'type -t ezsh' 2>/dev/null | grep -qx function
+          fi
+
+      - name: install.ps1 through Invoke-Expression (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $eapBefore = $ErrorActionPreference
+          Get-Content -Raw scripts\install.ps1 | Invoke-Expression
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\ezsh\ezsh.exe'
+          $v = & $exe --version
+          if ($v -notmatch '^ezsh v\d') { throw "unexpected version: $v" }
+          if (Get-Item -LiteralPath $exe -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw 'ezsh.exe has the Mark of the Web, so SmartScreen would ask before running it' }
+          if (-not (Get-Command ezsh -CommandType Function -ErrorAction SilentlyContinue)) { throw 'the integration was not loaded into this session' }
+          if ((Get-Command ezsh -CommandType Application).Source -ne $exe) { throw 'ezsh.exe is not on PATH in this session' }
+          if (-not (([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains (Split-Path $exe))) { throw 'the user PATH was not updated' }
+          if (Test-Path Function:\Install-Ezsh) { throw 'the installer left its function behind' }
+          if ($ErrorActionPreference -ne $eapBefore) { throw 'the installer changed $ErrorActionPreference in the session' }
+          $docs = [Environment]::GetFolderPath('MyDocuments')
+          if (-not (Select-String -LiteralPath (Join-Path $docs 'WindowsPowerShell\Microsoft.PowerShell_profile.ps1') -SimpleMatch 'ezsh shell integration' -Quiet)) { throw 'the PowerShell profile was not set up' }
+
+      - name: install.ps1 again over the existing install (PowerShell 7)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-Content -Raw scripts\install.ps1 | Invoke-Expression
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\ezsh\ezsh.exe'
+          & $exe --version
+          if (Test-Path -LiteralPath "$exe.old") { throw 'the previous ezsh.exe was left behind' }
+          if (Get-Item -LiteralPath $exe -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw 'ezsh.exe has the Mark of the Web' }
+          if (-not (Get-Command ezsh -CommandType Function -ErrorAction SilentlyContinue)) { throw 'the integration was not loaded into this session' }
+
   cross-compile:
     runs-on: ubuntu-latest
     steps:
