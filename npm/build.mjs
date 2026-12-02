@@ -3,7 +3,7 @@
 //
 //   node npm/build.mjs --tag v1.0.0 [--dist dist] [--out npm-dist] [--allow-missing]
 //
-// It writes one package per platform (@ezsh/linux-x64, ...), each holding
+// It writes one package per platform (ezsh-linux-x64, ...), each holding
 // that platform's ezsh binary and limited to it with "os" and "cpu", and the
 // ezsh package itself, which lists them all as optionalDependencies so npm
 // installs only the matching one, plus bin/ezsh.js to start it.
@@ -18,7 +18,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const SCOPE = "@ezsh";
+// The platform packages are named ezsh-<os>-<cpu>. They are unscoped
+// because the npm organization "ezsh" (and so the @ezsh scope) belongs to
+// someone else.
+const PREFIX = "ezsh-";
 const REPO = "nware49/ezsh";
 const LICENSE = path.join(here, "..", "LICENSE");
 
@@ -69,7 +72,7 @@ function main() {
   for (const t of TARGETS) {
     const ext = t.goos === "windows" ? ".exe" : "";
     const src = path.join(opts.dist, `ezsh-${opts.tag}-${t.goos}-${t.goarch}${ext}`);
-    const name = `${SCOPE}/${t.os}-${t.cpu}`;
+    const name = `${PREFIX}${t.os}-${t.cpu}`;
     if (!fs.existsSync(src)) {
       if (opts.allowMissing) continue;
       throw new Error("missing " + src);

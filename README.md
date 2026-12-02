@@ -170,7 +170,7 @@ ezsh init bash --install      # your shell: bash, zsh, fish or powershell
 ```
 
 - npm installs only the build for your computer, from one of the package's
-  optional dependencies (`@ezsh/linux-x64`, `@ezsh/win32-x64`, and so on).
+  optional dependencies (`ezsh-linux-x64`, `ezsh-win32-x64`, and so on).
   Installing with optional dependencies turned off (`--omit=optional`) leaves
   the program out.
 - npm doesn't run setup scripts, so set up

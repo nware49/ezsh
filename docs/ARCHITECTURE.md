@@ -803,7 +803,7 @@ the plan above, and the limits that remain.
     by `curl` and `Invoke-WebRequest` carry no Mark of the Web or quarantine
     flag, so the unsigned binary runs without SmartScreen or Gatekeeper
     prompts, the same as a local build; CI checks this;
-  - npm packages: one per platform (`@ezsh/<os>-<cpu>`) plus `ezsh`, whose
+  - npm packages: one per platform (`ezsh-<os>-<cpu>`) plus `ezsh`, whose
     small Node launcher starts the matching binary. Shell detection skips
     `node`/`npx` parents, and on Windows looks past the `sh` that npm's
     launcher leaves between Git Bash and node;
