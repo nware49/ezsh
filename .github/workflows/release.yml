@@ -232,6 +232,21 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
+      # Right after publishing, github.com/<repo>/releases/latest can still
+      # point at the previous release for a little while.
+      - name: Wait for releases/latest to point at the new release
+        if: ${{ !contains(env.TAG, '-') }}
+        shell: bash
+        run: |
+          for i in $(seq 1 30); do
+            url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${{ github.repository }}/releases/latest" || true)"
+            if [ "${url##*/}" = "$TAG" ]; then exit 0; fi
+            echo "releases/latest is still ${url##*/}; waiting"
+            sleep 10
+          done
+          echo "::error::releases/latest did not point at $TAG after 5 minutes"
+          exit 1
+
       - name: install.sh
         if: runner.os != 'Windows'
         shell: bash

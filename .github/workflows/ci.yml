@@ -94,7 +94,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           ./scripts/install.sh --no-shell-setup
-          "$HOME/.local/bin/ezsh" --version | grep -v '^ezsh v[0-9]*\.[0-9]*\.[0-9]*$'
+          # The version a build of this clone gets: a commit, or the tag on a tag push.
+          "$HOME/.local/bin/ezsh" --version | grep -x "ezsh $(git describe --tags --always --dirty)"
 
       - name: install.sh piped into sh downloads the latest release
         if: runner.os != 'Windows'
