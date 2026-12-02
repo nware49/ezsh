@@ -147,7 +147,7 @@ jobs:
           irm https://raw.githubusercontent.com/nware49/ezsh/main/scripts/install.ps1 | iex
           ```
 
-          **npm:** `npm install -g ezsh`, then `ezsh init <shell> --install`.
+          **npm:** `npm install -g @nware49/ezsh`, then `ezsh init <shell> --install`.
 
           The install scripts pick the build for your computer, check it against `SHA256SUMS` and set up shell integration. To install this release rather than the newest, add `-s -- --version TAG` after `sh`, or set `$env:EZSH_VERSION = 'TAG'` before `irm`.
 
@@ -162,7 +162,7 @@ jobs:
           gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | "  " + .name)'
 
   # Publishes the npm packages: one per platform holding its binary, then
-  # `ezsh`, which installs the matching one. Needs an npm token with publish
+  # @nware49/ezsh, which installs the matching one. Needs an npm token with publish
   # rights in the NPM_TOKEN secret (see docs/DEVELOPMENT.md#releasing);
   # without it this job only warns. Versions already on npm are skipped, so
   # rerunning the workflow is safe.
@@ -187,6 +187,11 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
 
+      # The npm bundled with Node may predate staged publishing and trusted
+      # publishing; use the current one.
+      - name: Update npm
+        run: npm install -g npm@latest && npm --version
+
       - name: Build the packages
         run: node npm/build.mjs --tag "$TAG" --dist dist --out npm-dist | tee npm-order.txt
 
@@ -209,14 +214,28 @@ jobs:
           version="${TAG#v}"
           disttag=latest
           case "$TAG" in *-*) disttag=next ;; esac
+          live() { npm view "$1" version >/dev/null 2>&1; }
+          failed="" staged=""
           while read -r dir; do
             name="$(node -p "require('./$dir/package.json').name")"
-            if npm view "$name@$version" version >/dev/null 2>&1; then
+            if live "$name@$version"; then
               echo "$name@$version is already on npm"
               continue
             fi
-            (cd "$dir" && npm publish --access public --provenance --tag "$disttag")
+            if ! (cd "$dir" && npm publish --access public --provenance --tag "$disttag"); then
+              echo "::error::npm did not accept $name@$version (see the error above)"
+              failed="$failed $name@$version"
+              continue
+            fi
+            # With a token that can't skip two-factor authentication, npm
+            # stages the version: it stays hidden until a maintainer approves it.
+            for i in 1 2 3 4 5 6; do live "$name@$version" && break; sleep 5; done
+            live "$name@$version" || staged="$staged $name@$version"
           done < npm-order.txt
+          if [ -n "$staged" ]; then
+            echo "::warning::npm is holding these for approval (staged publishing):$staged. Approve each with two-factor authentication: npm stage list, then npm stage approve <id>. See docs/DEVELOPMENT.md#releasing."
+          fi
+          if [ -n "$failed" ]; then exit 1; fi
 
   # The one-line installers, run as the README shows them, against the
   # release just published.

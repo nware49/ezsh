@@ -134,7 +134,7 @@ the ezsh executable and the key binding:
 
 `--install` saves the script as `--save` does, then adds a marked block that
 loads it to the shell's profile. The install scripts (`install.sh`,
-`install.ps1`, `build.ps1`) run this for you; after `npm install -g ezsh` or
+`install.ps1`, `build.ps1`) run this for you; after `npm install -g @nware49/ezsh` or
 `go install`, run it yourself.
 
 | Shell | Profile it edits |

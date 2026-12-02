@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Starts the ezsh program for this computer. npm installs it as one of the
-// optional dependencies of the ezsh package (ezsh-<platform>-<arch>),
+// optional dependencies of the @nware49/ezsh package (ezsh-<platform>-<arch>),
 // choosing the one whose "os" and "cpu" match.
 "use strict";
 
@@ -28,7 +28,7 @@ function binaryPath() {
     fail(
       "the ezsh program for " + key + " (" + pkg + ") is not installed.\n" +
         "npm leaves it out when optional dependencies are turned off (--omit=optional, --no-optional).\n" +
-        "Reinstall with:  npm install -g ezsh"
+        "Reinstall with:  npm install -g @nware49/ezsh"
     );
   }
   if (process.platform !== "win32") {

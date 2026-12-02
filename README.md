@@ -58,7 +58,7 @@ window) and ask for something:
 ezsh show me the ten largest files here
 ```
 
-You can also install with `npm install -g ezsh`, with `go install`, or by
+You can also install with `npm install -g @nware49/ezsh`, with `go install`, or by
 building from source: see [More ways to install](#more-ways-to-install).
 
 ---
@@ -155,7 +155,7 @@ notepad install.ps1
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-**Updating:** run the install command again (or `npm update -g ezsh`). ezsh
+**Updating:** run the install command again (or `npm update -g @nware49/ezsh`). ezsh
 keeps its saved shell-integration scripts up to date by itself.
 
 **Uninstalling:** run `ezsh init <shell> --uninstall` for each shell you set
@@ -165,10 +165,12 @@ program. Your settings are in `~/.config/ezsh` (`%APPDATA%\ezsh` on Windows).
 ### npm
 
 ```bash
-npm install -g ezsh
+npm install -g @nware49/ezsh
 ezsh init bash --install      # your shell: bash, zsh, fish or powershell
 ```
 
+- The package is `@nware49/ezsh` (npm doesn't accept the plain name `ezsh`);
+  the command it installs is `ezsh`.
 - npm installs only the build for your computer, from one of the package's
   optional dependencies (`ezsh-linux-x64`, `ezsh-win32-x64`, and so on).
   Installing with optional dependencies turned off (`--omit=optional`) leaves
@@ -512,7 +514,7 @@ All settings are described in the [user guide](docs/USER_GUIDE.md#configuration-
 | `Codex is not signed in` | Run `codex login`; check with `codex login status`. |
 | The wrong shell is detected | Run `ezsh env` to see how it was detected. Override with `--shell pwsh` or `shell.override`, or enable [shell integration](#shell-integration-recommended), which reports the shell exactly. |
 | PowerShell says running scripts is disabled (your profile, `install.ps1` or `build.ps1`) | The execution policy is `Restricted` or `AllSigned`. `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` allows scripts you write or install yourself; `powershell -ExecutionPolicy Bypass -File <script>` runs one script once. |
-| `the ezsh program for <platform> is not installed` (npm) | npm left out the optional dependency that holds the program. Reinstall without `--omit=optional`: `npm install -g ezsh`. |
+| `the ezsh program for <platform> is not installed` (npm) | npm left out the optional dependency that holds the program. Reinstall without `--omit=optional`: `npm install -g @nware49/ezsh`. |
 | `no models are available from ollama` | Run `ezsh models --pull` to download the recommended model, or `ollama pull <model>`. |
 | `cd` from ezsh didn't stick | Enable [shell integration](#shell-integration-recommended). |
 | New terminal windows open slowly | If your profile runs `ezsh init ...`, load a [saved script](#shell-integration-recommended) instead. If `Measure-Command { ezsh.exe --version }` takes more than a fraction of a second, something on the machine is delaying each start of `ezsh.exe`, usually antivirus scanning it, and every ezsh request pays that cost too. Ask whoever manages the machine. |
