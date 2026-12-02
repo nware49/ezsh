@@ -1,0 +1,12 @@
+{
+  "probe": {
+    "os": "linux", "parent": 90,
+    "procs": [
+      {"PID": 90, "PPID": 80, "Name": "node", "Exe": "/usr/bin/node"},
+      {"PID": 80, "PPID": 60, "Name": "sh", "Exe": "/usr/bin/sh"},
+      {"PID": 60, "PPID": 20, "Name": "bash", "Exe": "/usr/bin/bash"},
+      {"PID": 20, "PPID": 1, "Name": "sshd"}
+    ]
+  },
+  "expect": {"shell": "sh", "detected_by": "process", "pid": 80}
+}

@@ -130,6 +130,7 @@ func detectShell(ctx context.Context, p Probe, opts Options, e *Environment) {
 func walkProcessTree(p Probe, e *Environment) (ShellInfo, bool) {
 	pid := p.Getppid()
 	seen := map[int]bool{}
+	child := "" // the process below this one in the walk
 	for depth := 0; depth < 12 && pid > 0 && !seen[pid]; depth++ {
 		seen[pid] = true
 		info, err := p.Process(pid)
@@ -139,6 +140,18 @@ func walkProcessTree(p Probe, e *Environment) (ShellInfo, bool) {
 		}
 		name := info.BaseName()
 		if sh, variant := ParseShell(name); sh != Unknown && name != "ps" {
+			// npm's launcher for Git Bash is a #!/bin/sh script, and MSYS can't
+			// replace itself with a Windows program, so its sh stays in the
+			// chain: bash -> sh (npm's shim) -> node -> ezsh. Use the shell that
+			// started the shim. (Elsewhere the shim execs node and is gone.)
+			if sh == Sh && child == "node" && e.OS.Family == "windows" {
+				if parent, err := p.Process(info.PPID); err == nil {
+					if psh, pvariant := ParseShell(parent.BaseName()); psh != Unknown && psh != Sh {
+						e.Notes = append(e.Notes, fmt.Sprintf("found %q (pid %d) above npm's sh launcher (pid %d)", parent.BaseName(), info.PPID, pid))
+						return ShellInfo{Name: psh, Variant: pvariant, Path: parent.Exe, DetectedBy: "process", PID: info.PPID}, true
+					}
+				}
+			}
 			if name == "busybox" {
 				variant = "ash"
 			}
@@ -156,6 +169,7 @@ func walkProcessTree(p Probe, e *Environment) (ShellInfo, bool) {
 		if !wrapperProcs[name] {
 			e.Notes = append(e.Notes, fmt.Sprintf("skipping non-shell parent %q", name))
 		}
+		child = name
 		pid = info.PPID
 	}
 	return ShellInfo{}, false
