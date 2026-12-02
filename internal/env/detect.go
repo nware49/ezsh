@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/nware49/ezsh/internal/proc"
 )
 
 // Options control detection.
@@ -142,16 +144,12 @@ func walkProcessTree(p Probe, e *Environment) (ShellInfo, bool) {
 		if sh, variant := ParseShell(name); sh != Unknown && name != "ps" {
 			// npm's launcher for Git Bash is a #!/bin/sh script, and MSYS can't
 			// replace itself with a Windows program, so its sh stays in the
-			// chain: bash -> sh (npm's shim) -> node -> ezsh. Use the shell that
-			// started the shim. (Elsewhere the shim execs node and is gone.)
+			// chain: bash -> sh (npm's shim) -> node -> ezsh. Report the shell
+			// that ran the shim instead. (Elsewhere the shim execs node and is
+			// gone.)
 			if sh == Sh && child == "node" && e.OS.Family == "windows" {
-				if parent, err := p.Process(info.PPID); err != nil {
-					e.Notes = append(e.Notes, fmt.Sprintf("sh (pid %d) above node: cannot read its parent %d: %v", pid, info.PPID, err))
-				} else if psh, pvariant := ParseShell(parent.BaseName()); psh != Unknown && psh != Sh {
-					e.Notes = append(e.Notes, fmt.Sprintf("found %q (pid %d) above npm's sh launcher (pid %d)", parent.BaseName(), info.PPID, pid))
-					return ShellInfo{Name: psh, Variant: pvariant, Path: parent.Exe, DetectedBy: "process", PID: info.PPID}, true
-				} else {
-					e.Notes = append(e.Notes, fmt.Sprintf("sh (pid %d) above node was started by %q (pid %d, %s)", pid, parent.BaseName(), info.PPID, parent.Exe))
+				if found, ok := shellAboveNpmShim(p, e, info); ok {
+					return found, true
 				}
 			}
 			if name == "busybox" {
@@ -175,6 +173,44 @@ func walkProcessTree(p Probe, e *Environment) (ShellInfo, bool) {
 		pid = info.PPID
 	}
 	return ShellInfo{}, false
+}
+
+// shellAboveNpmShim finds the shell that ran npm's sh launcher (shim) on
+// Windows. Its parent is usually gone already: MSYS starts a program by
+// forking and then exec'ing, and the fork's Windows process exits. Then it
+// is the MSYS shell named by $SHELL, or else bash, Git Bash's shell, found
+// next to the shim's sh.exe.
+func shellAboveNpmShim(p Probe, e *Environment, shim proc.Info) (ShellInfo, bool) {
+	pid, ppid := shim.PID, shim.PPID
+	parent, err := p.Process(ppid)
+	if err == nil {
+		psh, variant := ParseShell(parent.BaseName())
+		if psh == Unknown || psh == Sh {
+			e.Notes = append(e.Notes, fmt.Sprintf("sh (pid %d) above node was started by %q (pid %d)", pid, parent.BaseName(), ppid))
+			return ShellInfo{}, false
+		}
+		e.Notes = append(e.Notes, fmt.Sprintf("found %q (pid %d) above npm's sh launcher (pid %d)", parent.BaseName(), ppid, pid))
+		return ShellInfo{Name: psh, Variant: variant, Path: parent.Exe, DetectedBy: "process", PID: ppid}, true
+	}
+	if p.Getenv("MSYSTEM") == "" {
+		e.Notes = append(e.Notes, fmt.Sprintf("sh (pid %d) above node: cannot read its parent %d: %v", pid, ppid, err))
+		return ShellInfo{}, false
+	}
+	name := Bash
+	if s, _ := ParseShell(baseName(p.Getenv("SHELL"))); s == Bash || s == Zsh || s == Fish {
+		name = s
+	}
+	e.Notes = append(e.Notes, fmt.Sprintf("sh (pid %d) above node is npm's launcher; the shell that ran it has no visible process, so assuming %s", pid, name))
+	si := ShellInfo{Name: name, DetectedBy: "process"}
+	if i := strings.LastIndexAny(shim.Exe, `/\`); i >= 0 {
+		candidate := shim.Exe[:i+1] + string(name) + ".exe"
+		if _, _, err := p.Stat(candidate); err == nil {
+			si.Path = candidate
+		}
+	}
+	// No PID: the shell's own process is unknown, so the conversation isn't
+	// kept between invocations (shell integration keeps it).
+	return si, true
 }
 
 // shellFromEnvironment is the last-resort heuristic.
