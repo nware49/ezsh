@@ -111,7 +111,7 @@ nothing is executed until you press Enter again in your shell.
 
 ## Subcommands
 
-### `ezsh init <shell> [--key KEY | --no-key] [--save]`
+### `ezsh init <shell> [--key KEY | --no-key] [--save | --install | --uninstall]`
 
 Prints the integration script for `bash`, `zsh`, `fish`, `powershell` (both
 editions) or `cmd`.
@@ -124,7 +124,29 @@ Loading a saved file means opening a shell doesn't start ezsh. That matters on
 Windows, where antivirus can make each start of `ezsh.exe` slow, and it is
 the setup the README recommends for PowerShell. The file holds the path to
 the ezsh executable and the key binding, so run `--save` again after you
-update ezsh or change `ui.keybinding`. `scripts\build.ps1` does this for you.
+update ezsh or change `ui.keybinding`. The installers do this for you.
+
+`--install` saves the script as `--save` does, then adds a marked block that
+loads it to the shell's profile. `scripts\build.ps1` and `scripts/install.sh`
+run this for you.
+
+| Shell | Profile it edits |
+|---|---|
+| bash | `~/.bashrc` (macOS: also `~/.bash_profile` if that file doesn't load `~/.bashrc`; Git Bash: creates a `~/.bash_profile` that loads `~/.bashrc` if there is no login profile) |
+| zsh | `$ZDOTDIR/.zshrc` (default `~/.zshrc`) |
+| fish | `$XDG_CONFIG_HOME/fish/config.fish` (default `~/.config/fish/config.fish`) |
+| powershell, pwsh | Windows: `Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1`, and `Documents\PowerShell\...` if PowerShell 7 is installed. Elsewhere: `~/.config/powershell/Microsoft.PowerShell_profile.ps1` |
+
+- The block sits between `# >>> ezsh shell integration >>>` and
+  `# <<< ezsh shell integration <<<`. Running `--install` again replaces it,
+  so you never get duplicates.
+- Lines elsewhere in the profile that already load ezsh integration for that
+  shell (`eval "$(ezsh init bash)"`, or a line that sources a saved script) are
+  commented out, so it isn't loaded twice.
+- The block skips loading quietly if the saved script is missing.
+- Symlinked profiles (dotfile managers) are edited through the link, and file
+  permissions are kept.
+- `--uninstall` removes the block and the saved script.
 
 For CMD:
 

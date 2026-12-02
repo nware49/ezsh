@@ -44,14 +44,14 @@ func cmdInit(opts *Options) int {
 	fs := newFlagSet("init")
 	key := fs.String("key", "", "key binding for the prompt widget (e.g. ctrl-g, alt-e, none)")
 	noKey := fs.Bool("no-key", false, "do not install the key binding")
-	install := fs.Bool("install", false, "cmd: load the macro in every new cmd.exe window (writes HKCU AutoRun)")
-	uninstall := fs.Bool("uninstall", false, "cmd: remove the AutoRun entry")
+	install := fs.Bool("install", false, "save the script and load it from your shell profile (cmd: HKCU AutoRun); the installers run this for you")
+	uninstall := fs.Bool("uninstall", false, "remove what --install added")
 	save := fs.Bool("save", false, "write the script to a file for your profile to load, so new shells don't start ezsh")
 	if err := fs.Parse(reorderFlags(opts.Args)); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: ezsh init <bash|zsh|fish|powershell|cmd> [--key ctrl-g|--no-key] [--save]")
+		fmt.Fprintln(os.Stderr, "usage: ezsh init <bash|zsh|fish|powershell|cmd> [--key ctrl-g|--no-key] [--save|--install|--uninstall]")
 		return 2
 	}
 	shell := strings.ToLower(fs.Arg(0))
@@ -81,6 +81,9 @@ func cmdInit(opts *Options) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ezsh:", err)
 		return 2
+	}
+	if *install || *uninstall {
+		return installProfiles(shell, script, *uninstall)
 	}
 	if *save {
 		return saveInit(shell, script)

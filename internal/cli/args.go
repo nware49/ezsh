@@ -186,7 +186,9 @@ Examples:
 
 Subcommands:
   init <shell>       print shell integration (bash, zsh, fish, powershell, cmd);
-                     --save writes it to a file for your profile to load
+                     --save writes it to a file for your profile to load;
+                     --install also adds it to your profile (the installers
+                     do this for you); --uninstall removes it
   models             list models for the current provider (--provider, --set NAME)
   env                show the detected environment (--json)
   config             config path | show | edit | init | get KEY | set KEY VALUE | keys

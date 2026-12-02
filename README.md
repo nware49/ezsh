@@ -69,9 +69,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 ```
 
 `build.ps1` compiles `ezsh.exe` into `%LOCALAPPDATA%\Programs\ezsh`, adds that
-folder to your **user** PATH, and saves the PowerShell
-[integration](#shell-integration-recommended) script. It needs no
-administrator rights. Open a new terminal afterwards.
+folder to your **user** PATH, and sets up
+[shell integration](#shell-integration-recommended) for PowerShell (and for
+Git Bash, if Git for Windows is installed). It needs no administrator rights.
+Open a new terminal afterwards. Pass `-NoShellSetup` to leave your profiles
+alone.
 
 If you'd rather do it by hand:
 
@@ -88,6 +90,10 @@ git clone https://github.com/nware49/ezsh.git
 cd ezsh
 ./scripts/install.sh            # builds into ~/.local/bin (PREFIX=/usr/local for system-wide)
 ```
+
+`install.sh` also sets up [shell integration](#shell-integration-recommended)
+for your login shell and for any other bash, zsh or fish whose profile already
+exists. Pass `--no-shell-setup` (or set `EZSH_NO_SHELL_SETUP=1`) to skip that.
 
 You can also run `go install github.com/nware49/ezsh/cmd/ezsh@latest`, which
 installs into `$(go env GOPATH)/bin`.
@@ -140,27 +146,40 @@ installs into `$(go env GOPATH)/bin`.
 
 ## Shell integration (recommended)
 
-ezsh works without integration, but adding one line to your shell profile makes
-approved commands run **in your current shell session**.
+Shell integration makes approved commands run **in your current shell
+session**, and adds the Ctrl+G key binding. **The installers set it up for
+you**, so there's nothing to add by hand:
 
-| Shell | Add this line to |
-|---|---|
-| PowerShell 7 / Windows PowerShell | `$PROFILE`: `. "$env:LOCALAPPDATA\ezsh\init.ps1"` (`build.ps1` saves this file; otherwise run `ezsh init powershell --save` once) |
-| Command Prompt | run once: `ezsh init cmd --install` (asks first; adds a `doskey` macro through the per-user AutoRun registry value) |
-| Bash | `~/.bashrc`: `eval "$(ezsh init bash)"` |
-| zsh | `~/.zshrc`: `eval "$(ezsh init zsh)"` |
-| fish | `~/.config/fish/config.fish`: `ezsh init fish \| source` |
+- `build.ps1` (Windows): PowerShell 7 and Windows PowerShell profiles, plus
+  `~/.bashrc` for Git Bash when Git for Windows is installed.
+- `install.sh` (Linux, macOS, WSL): your login shell (`$SHELL`), plus any other
+  bash, zsh or fish whose profile already exists.
 
-**Saved scripts start faster.** The Bash, zsh and fish lines run ezsh every
-time a shell opens. That costs milliseconds on Linux and macOS, but on Windows
-antivirus can hold up each launch of `ezsh.exe` for seconds. So for
-PowerShell, your profile loads a script saved once, and ezsh.exe starts only
-when you use it. In Git Bash, do the same: run `ezsh init bash --save` and put
-the `source` line it prints in `~/.bashrc`. Saved scripts don't update
-themselves: run `ezsh init <shell> --save` again after you update ezsh or
-change `ui.keybinding` (`build.ps1` does this for you). For PowerShell,
-`Invoke-Expression (& ezsh init powershell | Out-String)` also works and is
-always current, but it starts ezsh.exe in every new window.
+Each one saves the integration script and adds a marked block that loads it
+to the shell's profile:
+
+```bash
+# >>> ezsh shell integration >>>
+# Added by the ezsh installer. Remove with `ezsh init <shell> --uninstall`.
+[ -f '/home/you/.local/state/ezsh/init.bash' ] && . '/home/you/.local/state/ezsh/init.bash'
+# <<< ezsh shell integration <<<
+```
+
+- Running the installer again updates the block instead of adding another
+  one, and refreshes the saved script for the new build.
+- An older `eval "$(ezsh init bash)"` (or similar) line in the same profile is
+  commented out, so the integration isn't loaded twice.
+- To set it up for another shell yourself: `ezsh init <shell> --install`
+  (bash, zsh, fish, powershell). To remove it: `ezsh init <shell> --uninstall`.
+- **Command Prompt** is not set up automatically. Run `ezsh init cmd --install`
+  once; it asks first, then adds a `doskey` macro through the per-user AutoRun
+  registry value.
+
+**Why a saved script?** Profiles load a saved file instead of running
+`ezsh init` in every new shell. On Windows, antivirus can hold up each launch
+of `ezsh.exe` for seconds, so ezsh.exe starts only when you use it. The saved
+script doesn't update itself: rerun the installer (or `ezsh init <shell>
+--install`) after you update ezsh or change `ui.keybinding`.
 
 **What changes with integration:**
 

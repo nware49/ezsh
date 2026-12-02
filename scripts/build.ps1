@@ -9,9 +9,11 @@
   %LOCALAPPDATA%\Programs\ezsh and adds that folder to your user PATH
   (no administrator rights needed).
 
-  It also saves the PowerShell integration script to
-  %LOCALAPPDATA%\ezsh\init.ps1 (and refreshes saved Bash, zsh and fish
-  scripts), so your profile can load it without starting ezsh.exe.
+  It also sets up shell integration: it saves the integration script to
+  %LOCALAPPDATA%\ezsh and adds a marked block that loads it to your
+  PowerShell profile(s), and to ~/.bashrc when Git for Windows is installed.
+  Running it again updates the block instead of adding another. Remove it
+  with `ezsh init <shell> --uninstall`.
 
   Run from the repository root:
     powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
@@ -22,10 +24,15 @@
 
 .PARAMETER NoPath
   Do not modify the user PATH.
+
+.PARAMETER NoShellSetup
+  Do not edit shell profiles (already saved integration scripts are still
+  refreshed).
 #>
 param(
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\ezsh'),
-    [switch]$NoPath
+    [switch]$NoPath,
+    [switch]$NoShellSetup
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -59,19 +66,49 @@ if (-not $NoPath) {
     }
 }
 
-# Save the integration script that $PROFILE loads, so opening a window doesn't
-# start ezsh.exe. Saved Bash/zsh/fish scripts (Git Bash, MSYS2) are refreshed
-# too: they hold the path to ezsh.exe and should match this build.
+# Shell integration. Each shell's profile loads a saved script, so opening a
+# window doesn't start ezsh.exe; the saved scripts hold the path to ezsh.exe,
+# so they are rewritten on every build.
+#   - PowerShell: always (Windows PowerShell, and PowerShell 7 if installed).
+#   - Git Bash: if Git for Windows is installed, or ~/.bashrc already has it.
+#   - zsh / fish (MSYS2, Cygwin): refreshed if you set them up before.
+# -NoShellSetup only refreshes scripts that are already saved.
 $stateDir = Join-Path $env:LOCALAPPDATA 'ezsh'
-$saveShells = @('powershell') + @('bash', 'zsh', 'fish' | Where-Object { Test-Path -LiteralPath (Join-Path $stateDir "init.$_") })
-foreach ($sh in $saveShells) {
-    $saved = $false
-    try {
-        & $out init $sh --save | Out-Null
-        $saved = ($LASTEXITCODE -eq 0)
-    } catch { }
-    if ($saved) {
-        Write-Host "Saved the $sh integration script in $stateDir"
+function Test-Saved($sh) { Test-Path -LiteralPath (Join-Path $stateDir "init.$sh") }
+
+$install = @()
+if (-not $NoShellSetup) {
+    $install += 'powershell'
+    # Git for Windows: git.exe can be in Git\cmd, Git\bin or Git\<mingw64|ucrt64>\bin,
+    # so look upwards from it for the folder that holds git-bash.exe.
+    $gitRoots = @()
+    $gitCmd = Get-Command git -ErrorAction SilentlyContinue
+    if ($gitCmd) {
+        $dir = Split-Path -Parent $gitCmd.Source
+        for ($i = 0; $i -lt 3 -and $dir; $i++) { $gitRoots += $dir; $dir = Split-Path -Parent $dir }
+    }
+    $gitRoots += @((Join-Path $env:ProgramFiles 'Git'), (Join-Path $env:LOCALAPPDATA 'Programs\Git'))
+    $gitBash = $gitRoots | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'git-bash.exe') } |
+        ForEach-Object { Join-Path $_ 'bin\bash.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    $home_ = if ($env:HOME) { $env:HOME } else { $env:USERPROFILE }
+    $bashrc = Join-Path $home_ '.bashrc'
+    $bashrcHasEzsh = (Test-Path -LiteralPath $bashrc) -and (Select-String -LiteralPath $bashrc -SimpleMatch 'ezsh' -Quiet)
+    if ($gitBash -or $bashrcHasEzsh -or (Test-Saved 'bash')) { $install += 'bash' }
+}
+$refresh = @('powershell', 'bash', 'zsh', 'fish') | Where-Object { ($install -notcontains $_) -and ((Test-Saved $_) -or $_ -eq 'powershell') }
+
+Write-Host ''
+foreach ($sh in $install) {
+    Write-Host "Setting up $sh integration ..."
+    & $out init $sh --install | ForEach-Object { Write-Host "  $_" }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  Could not set up $sh. Run this later:  ezsh init $sh --install" -ForegroundColor Yellow
+    }
+}
+foreach ($sh in $refresh) {
+    & $out init $sh --save | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "Refreshed the saved $sh integration script in $stateDir"
     } else {
         Write-Host "Could not save the $sh integration script. Run this later:  ezsh init $sh --save" -ForegroundColor Yellow
     }
@@ -79,12 +116,12 @@ foreach ($sh in $saveShells) {
 
 Write-Host ''
 Write-Host 'Next steps:'
-Write-Host '  1. Enable shell integration (recommended). For PowerShell, add this line to $PROFILE:'
-Write-Host '       . "$env:LOCALAPPDATA\ezsh\init.ps1"'
-Write-Host '     for example:'
-Write-Host '       Add-Content -Path $PROFILE -Value ''. "$env:LOCALAPPDATA\ezsh\init.ps1"'''
-Write-Host '     For Command Prompt run:  ezsh init cmd --install'
-Write-Host '  2. Open a new terminal and run:  ezsh doctor'
+Write-Host '  1. Open a new terminal and run:  ezsh doctor'
+Write-Host '  2. Type a request at your prompt and press Ctrl+G, or run:  ezsh <request>'
+Write-Host '  For Command Prompt, run once:  ezsh init cmd --install'
+if ($NoShellSetup) {
+    Write-Host '  Shell integration was not set up (-NoShellSetup). To add it:  ezsh init powershell --install'
+}
 
 # A profile that still runs `ezsh init powershell` starts ezsh.exe in every
 # new window, which can take seconds when antivirus scans each launch.
