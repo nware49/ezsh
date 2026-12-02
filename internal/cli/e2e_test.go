@@ -270,6 +270,45 @@ func TestE2EInitSave(t *testing.T) {
 	}
 }
 
+func TestE2EInitInstallEditsProfile(t *testing.T) {
+	srv := fakeOllama(t, nil)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("ZDOTDIR", "")
+	rc := filepath.Join(home, ".bashrc")
+	os.WriteFile(rc, []byte("export A=1\neval \"$(ezsh init bash)\"\n"), 0o640)
+	code, out := runMain(t, srv, "", "init", "bash", "--install")
+	b, _ := os.ReadFile(rc)
+	saved := filepath.Join(config.StateDir(), "init.bash")
+	if _, err := os.Stat(saved); code != 0 || err != nil {
+		t.Fatalf("code=%d err=%v out: %s", code, err, out)
+	}
+	if strings.Count(string(b), shellinit.BlockStart) != 1 || !strings.Contains(string(b), filepath.ToSlash(saved)) ||
+		!strings.Contains(string(b), "# (disabled") {
+		t.Errorf(".bashrc: %s", b)
+	}
+	if runtime.GOOS != "windows" {
+		if st, _ := os.Stat(rc); st.Mode().Perm() != 0o640 {
+			t.Errorf("mode changed to %v", st.Mode().Perm())
+		}
+	}
+	// Reinstalling (runMain uses a new state dir each run, like moving ezsh)
+	// updates the one block in place and disables nothing more.
+	runMain(t, srv, "", "init", "bash", "--install")
+	b2, _ := os.ReadFile(rc)
+	saved2 := filepath.Join(config.StateDir(), "init.bash")
+	if strings.Count(string(b2), shellinit.BlockStart) != 1 || !strings.Contains(string(b2), filepath.ToSlash(saved2)) ||
+		strings.Count(string(b2), "# (disabled") != 1 {
+		t.Errorf("second install: %s", b2)
+	}
+	if code, _ := runMain(t, srv, "", "init", "bash", "--uninstall"); code != 0 {
+		t.Errorf("uninstall code=%d", code)
+	}
+	if b3, _ := os.ReadFile(rc); strings.Contains(string(b3), shellinit.BlockStart) || !strings.HasPrefix(string(b3), "export A=1\n") {
+		t.Errorf("after uninstall: %s", b3)
+	}
+}
+
 // TestE2EInitSavedPowerShellLoads dot-sources a saved script the way $PROFILE
 // does. The path to ezsh.exe is non-ASCII, which Windows PowerShell 5.1 only
 // reads correctly because the file starts with a BOM.
