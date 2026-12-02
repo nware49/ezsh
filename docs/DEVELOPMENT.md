@@ -70,7 +70,7 @@ git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3
    GitHub's generated change list. Tags with a hyphen (`v1.2.3-rc1`) become
    pre-releases.
 4. **npm:** builds the packages with `npm/build.mjs` (one per platform,
-   `@ezsh/<os>-<cpu>`, holding its binary, then `ezsh`, which lists them as
+   `ezsh-<os>-<cpu>`, holding its binary, then `ezsh`, which lists them as
    optional dependencies and starts the matching one), installs the Linux one
    as a smoke test, and publishes them with
    [provenance](https://docs.npmjs.com/generating-provenance-statements),
@@ -81,11 +81,13 @@ git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3
 
 **npm setup (once):** the npm job only warns until it has a token.
 
-1. On npmjs.com, create the `ezsh` organization (free for public packages),
-   which owns the `@ezsh` scope for the platform packages.
-2. Create an access token that can publish the `ezsh` package and the
-   `@ezsh` organization's packages. CI can't enter a one-time password, so the
-   token must work without one.
+1. On npmjs.com, sign in to the account that will own the packages: `ezsh`
+   and the six platform packages, `ezsh-linux-x64`, `ezsh-linux-arm64`,
+   `ezsh-darwin-x64`, `ezsh-darwin-arm64`, `ezsh-win32-x64` and
+   `ezsh-win32-arm64`. They are unscoped, so no organization is needed (the
+   `ezsh` organization name belongs to someone else).
+2. Create an access token that can publish new packages from that account.
+   CI can't enter a one-time password, so the token must work without one.
 3. Add it to the repository as the Actions secret `NPM_TOKEN`
    (Settings → Secrets and variables → Actions).
 

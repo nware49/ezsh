@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Starts the ezsh program for this computer. npm installs it as one of the
-// optional dependencies of the ezsh package (@ezsh/<platform>-<arch>),
+// optional dependencies of the ezsh package (ezsh-<platform>-<arch>),
 // choosing the one whose "os" and "cpu" match.
 "use strict";
 
@@ -19,7 +19,7 @@ function binaryPath() {
   if (!SUPPORTED.includes(key)) {
     fail("there is no ezsh build for " + key + ". See https://github.com/nware49/ezsh#install for other ways to install.");
   }
-  const pkg = "@ezsh/" + key;
+  const pkg = "ezsh-" + key;
   const file = process.platform === "win32" ? "ezsh.exe" : "ezsh";
   let bin;
   try {
