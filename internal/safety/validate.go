@@ -465,7 +465,7 @@ func FindPlaceholder(command string, sh env.Shell) string {
 
 // --- availability ----------------------------------------------------------------------------
 
-var posixBuiltins = toSet("cd echo printf export unset set read test [ [[ source . alias unalias type command builtin eval exec exit return local declare typeset let shift trap wait jobs fg bg kill pwd true false history ulimit umask getopts hash times readonly mapfile readarray compgen complete disown enable help logout popd pushd dirs shopt suspend caller coproc bind fc print whence autoload setopt unsetopt emulate zmodload rehash functions noglob time : if then else elif fi for while until do done case esac in function select { } ! sudo")
+var posixBuiltins = toSet("cd echo printf export unset set read test [ [[ source . alias unalias type command builtin eval exec exit return break continue local declare typeset let shift trap wait jobs fg bg kill pwd true false history ulimit umask getopts hash times readonly mapfile readarray compgen complete disown enable help logout popd pushd dirs shopt suspend caller coproc bind fc print whence autoload setopt unsetopt emulate zmodload rehash functions noglob time : if then else elif fi for while until do done case esac in function select { } ! sudo")
 
 var fishBuiltins = toSet("set string math functions contains count status argparse and or not begin end switch case psub abbr bind commandline complete emit fish_add_path funced funcsave random read realpath set_color source test type ulimit wait echo printf cd pwd builtin command eval exec exit return history jobs fg bg disown path prompt_pwd open alias vared dirh prevd nextd pushd popd dirs time if else while for in function break continue true false :")
 
