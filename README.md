@@ -1,6 +1,15 @@
 # ezsh
 
+[![Release](https://img.shields.io/github/v/release/nware49/ezsh?sort=semver)](https://github.com/nware49/ezsh/releases/latest)
+[![CI](https://github.com/nware49/ezsh/actions/workflows/ci.yml/badge.svg)](https://github.com/nware49/ezsh/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@nware49/ezsh)](https://www.npmjs.com/package/@nware49/ezsh)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Describe what you want; get the right command for the shell you're actually in.**
+
+![ezsh in PowerShell and Git Bash: finding large files, freeing port 3000, and flagging curl | sudo bash as critical](docs/media/demo.gif)
+
+<sub>Recorded with the Claude provider; the wait for the model is sped up.</sub>
 
 ezsh turns plain English into a command for your exact shell and OS:
 PowerShell 7 or Windows PowerShell 5.1, Command Prompt, Bash, zsh, fish, or WSL.

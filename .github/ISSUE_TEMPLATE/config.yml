@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/nware49/ezsh/blob/main/docs/USER_GUIDE.md
+    about: Every mode, key, command and setting.
+  - name: Troubleshooting
+    url: https://github.com/nware49/ezsh#troubleshooting
+    about: Common problems (Ollama not reachable, wrong shell detected, npm install) and their fixes.
