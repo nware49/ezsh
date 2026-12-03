@@ -15,6 +15,10 @@ func highlight(src string, sh env.Shell, style func(code, s string) string) stri
 	fam := sh.Family()
 	var out strings.Builder
 	cmdPos := true // next word is a command name
+	// braces tracks open { in PowerShell: true for a hashtable @{...}, false for a script block.
+	// Inside a hashtable ; and newlines separate entries, not commands.
+	var braces []bool
+	inHash := func() bool { return len(braces) > 0 && braces[len(braces)-1] }
 	i := 0
 	emit := func(code, s string) {
 		if code == "" {
@@ -30,7 +34,9 @@ func highlight(src string, sh env.Shell, style func(code, s string) string) stri
 		case c == '\n':
 			out.WriteByte(c)
 			i++
-			if fam != env.FamilyPowerShell || !strings.HasSuffix(strings.TrimRight(out.String(), " \n"), "|") {
+			if inHash() {
+				cmdPos = false
+			} else if fam != env.FamilyPowerShell || !strings.HasSuffix(strings.TrimRight(out.String(), " \n"), "|") {
 				cmdPos = true
 			}
 		case isSpace(c):
@@ -61,12 +67,23 @@ func highlight(src string, sh env.Shell, style func(code, s string) string) stri
 			op := src[i:j]
 			emit("33", op)
 			i = j
-			if !strings.ContainsAny(op, "<>") {
+			if !strings.ContainsAny(op, "<>") && !(inHash() && op == ";") {
 				cmdPos = true
 			}
+		case fam == env.FamilyPowerShell && c == '@' && i+1 < len(src) && src[i+1] == '{':
+			out.WriteString("@{")
+			i += 2
+			braces = append(braces, true)
+			cmdPos = false
 		case c == '(' || c == ')' || c == '{' || c == '}':
 			out.WriteByte(c)
 			i++
+			if fam == env.FamilyPowerShell && c == '{' {
+				braces = append(braces, false)
+			}
+			if fam == env.FamilyPowerShell && c == '}' && len(braces) > 0 {
+				braces = braces[:len(braces)-1]
+			}
 			if c == '(' || c == '{' {
 				cmdPos = true
 			}

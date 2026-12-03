@@ -48,3 +48,31 @@ func TestHighlightRoles(t *testing.T) {
 		t.Errorf("cmd: %s", got)
 	}
 }
+
+func TestHighlightPowerShellHashtable(t *testing.T) {
+	// Inside @{...}, ";" and newlines separate entries, so the next word is not a command.
+	for _, src := range []string{
+		"$h = @{a=1; b=2}",
+		"Get-X -P @{ Name='x'; Value=3 }",
+		"@{\n a=1\n b=2\n}",
+	} {
+		got := highlight(src, env.Pwsh, mark)
+		for _, bad := range []string{"<1;34>b=2", "<1;34>Value=3", "<1;34>a=1", "<1;34>b=2"} {
+			if strings.Contains(got, bad) {
+				t.Errorf("%q: entry colored as a command (%s) in %s", src, bad, got)
+			}
+		}
+		if plain := ansiRe.ReplaceAllString(highlight(src, env.Pwsh, func(_, s string) string { return "\x1b[1m" + s + "\x1b[0m" }), ""); plain != src {
+			t.Errorf("text changed: got %q want %q", plain, src)
+		}
+	}
+	// Script blocks keep command position after ";" even next to a hashtable.
+	got := highlight("@{a=1} | foreach { 1; Get-Date }", env.Pwsh, mark)
+	if !strings.Contains(got, "<1;36>Get-Date</>") {
+		t.Errorf("script block lost command position: %s", got)
+	}
+	got = highlight("@{ a = { Get-Date; Get-Item } }", env.Pwsh, mark)
+	if !strings.Contains(got, "<1;36>Get-Item</>") {
+		t.Errorf("script block inside hashtable lost command position: %s", got)
+	}
+}
