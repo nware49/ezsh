@@ -1,0 +1,61 @@
+name: Wrong or unsafe command
+description: ezsh produced a command that was wrong for your shell, didn't work, or was riskier than it said.
+title: "Wrong command: "
+labels: ["wrong-command"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Wrong commands are the most useful reports we get.
+        Please check that nothing below contains passwords, tokens or private paths you don't want public.
+  - type: input
+    id: request
+    attributes:
+      label: What you asked for
+      description: The exact text you typed after `ezsh`.
+      placeholder: find all files larger than 100MB
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command ezsh generated
+      description: Copy it exactly, including the risk rating ezsh showed.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What was wrong with it
+      description: Wrong shell syntax? Error when run? Did something other than what was asked? Rated LOW but was destructive?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected (optional)
+      description: The command you think it should have been, if you know it.
+      render: text
+  - type: textarea
+    id: env
+    attributes:
+      label: Output of `ezsh env`
+      description: Shows the OS, shell and how ezsh detected it.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and model
+      description: For example `ollama / hf.co/ggml-org/gemma-4-E4B-it-GGUF`, `claude / haiku`, `codex`, `openai / gpt-...`.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ezsh version
+      description: Output of `ezsh --version`.
+    validations:
+      required: true
