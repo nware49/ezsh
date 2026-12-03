@@ -15,6 +15,10 @@ func highlight(src string, sh env.Shell, style func(code, s string) string) stri
 	fam := sh.Family()
 	var out strings.Builder
 	cmdPos := true // next word is a command name
+	// Within a PowerShell hashtable, a new entry starts with a key, not a
+	// command. A nested script block or array expression has its own context.
+	var psGroups []byte // '@' for a hashtable, '{' or '(' for a nested group
+	inHashtable := func() bool { return len(psGroups) > 0 && psGroups[len(psGroups)-1] == '@' }
 	i := 0
 	emit := func(code, s string) {
 		if code == "" {
@@ -30,7 +34,7 @@ func highlight(src string, sh env.Shell, style func(code, s string) string) stri
 		case c == '\n':
 			out.WriteByte(c)
 			i++
-			if fam != env.FamilyPowerShell || !strings.HasSuffix(strings.TrimRight(out.String(), " \n"), "|") {
+			if !inHashtable() && (fam != env.FamilyPowerShell || !strings.HasSuffix(strings.TrimRight(out.String(), " \n"), "|")) {
 				cmdPos = true
 			}
 		case isSpace(c):
@@ -62,13 +66,31 @@ func highlight(src string, sh env.Shell, style func(code, s string) string) stri
 			emit("33", op)
 			i = j
 			if !strings.ContainsAny(op, "<>") {
-				cmdPos = true
+				cmdPos = op != ";" || !inHashtable()
 			}
+		case fam == env.FamilyPowerShell && psGroupOpener(src, i):
+			open := src[i+1]
+			out.WriteString(src[i : i+2])
+			i += 2
+			if open == '{' {
+				psGroups = append(psGroups, '@')
+			} else if len(psGroups) > 0 {
+				psGroups = append(psGroups, open)
+			}
+			cmdPos = open == '('
 		case c == '(' || c == ')' || c == '{' || c == '}':
 			out.WriteByte(c)
 			i++
 			if c == '(' || c == '{' {
 				cmdPos = true
+				if len(psGroups) > 0 {
+					psGroups = append(psGroups, c)
+				}
+			} else if n := len(psGroups); n > 0 {
+				open := psGroups[n-1]
+				if c == ')' && open == '(' || c == '}' && (open == '{' || open == '@') {
+					psGroups = psGroups[:n-1]
+				}
 			}
 		default:
 			j, word := readWord(src, i, fam)
@@ -96,12 +118,20 @@ func highlight(src string, sh env.Shell, style func(code, s string) string) stri
 	return out.String()
 }
 
+func psGroupOpener(src string, i int) bool {
+	return src[i] == '@' && i+1 < len(src) && (src[i+1] == '{' || src[i+1] == '(')
+}
+
 // readWord returns the end of the word starting at i (respecting quotes).
 func readWord(src string, i int, fam env.Family) (int, string) {
 	j := i
 	for j < len(src) {
 		c := src[j]
 		if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '|' || c == ';' || c == '&' || c == '>' || c == '<' || c == ')' || c == '}' {
+			break
+		}
+		// Split off an array or hashtable opener after an assignment or comma.
+		if fam == env.FamilyPowerShell && j > i && (src[j-1] == '=' || src[j-1] == ',') && psGroupOpener(src, j) {
 			break
 		}
 		if c == '(' || c == '{' {
