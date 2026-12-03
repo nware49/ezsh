@@ -2,7 +2,10 @@ package cli
 
 import (
 	"fmt"
+	"os"
 	"strings"
+
+	"golang.org/x/term"
 
 	"github.com/nware49/ezsh/internal/env"
 	"github.com/nware49/ezsh/internal/safety"
@@ -51,7 +54,7 @@ func (a *App) renderCommand(r *schema.Response, rep safety.Report, edited bool) 
 		u.Printf("  %s\n", u.Dim("(edited — the explanation below describes the original command)"))
 	}
 	if r.Explanation != "" {
-		u.Printf("  %s\n", wrap(r.Explanation, 2, 88))
+		u.Printf("  %s\n", wrap(r.Explanation, 2, u.explanationWidth()))
 	}
 	for _, as := range r.Assumptions {
 		u.Printf("  %s %s\n", u.Dim(u.Sym("↳", "-")), u.Dim("Assuming "+lowerFirst(as)))
@@ -139,6 +142,35 @@ func lowerFirst(s string) string {
 }
 
 // wrap soft-wraps text to width, indenting continuation lines.
+// defaultExplanationWidth is used when the terminal width is unknown (piped output, --print).
+const defaultExplanationWidth = 88
+
+// maxExplanationWidth keeps the explanation readable in a very wide terminal.
+const maxExplanationWidth = 100
+
+// explanationWidth is the width the explanation is wrapped at: the real terminal width when stdout
+// is a terminal, otherwise defaultExplanationWidth.
+func (u *UI) explanationWidth() int {
+	f, ok := u.out.(*os.File)
+	if !ok || !term.IsTerminal(int(f.Fd())) {
+		return defaultExplanationWidth
+	}
+	w, _, err := term.GetSize(int(f.Fd()))
+	if err != nil {
+		return defaultExplanationWidth
+	}
+	return explanationWidthFor(w)
+}
+
+// explanationWidthFor picks the wrap width for a terminal that is termWidth columns wide. The
+// explanation is printed with a 2-column indent, so it gets min(termWidth-2, 100) columns.
+func explanationWidthFor(termWidth int) int {
+	if termWidth <= 0 {
+		return defaultExplanationWidth
+	}
+	return min(termWidth-2, maxExplanationWidth)
+}
+
 func wrap(s string, indentN, width int) string {
 	words := strings.Fields(s)
 	var lines []string
