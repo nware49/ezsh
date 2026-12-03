@@ -115,6 +115,7 @@ var (
 	posixAssignRe   = regexp.MustCompile(`^(export\s+)?[A-Za-z_][A-Za-z0-9_]*=\S*(\s|$)`)
 	psCmdletRe      = regexp.MustCompile(`^(?i)(get|set|new|remove|select|where|foreach|sort|invoke|start|stop|test|out|write|copy|move|rename|clear|add|measure|format|import|export|convertto|convertfrom|resolve|join|split|restart|enable|disable|install|uninstall|update|compare|group|tee|read|wait|push|pop)-[a-z]+$`)
 	devNullRe       = regexp.MustCompile(`[12&]?>\s*/dev/null`)
+	psDoLoopRe      = regexp.MustCompile(`;\s*do\s*\{`) // PowerShell do { } while/until loop
 	nulRe           = regexp.MustCompile(`(?i)[12]?>\s*nul\b`)
 	psAutomaticVars = map[string]bool{
 		"HOME": true, "PWD": true, "PID": true, "PSHOME": true, "HOST": true, "PROFILE": true, "NULL": true, "TRUE": true,
@@ -208,8 +209,10 @@ func (v *Validator) Compat(command string) []Issue {
 		if strings.Contains(command, " \\\n") || strings.HasSuffix(strings.TrimSpace(command), " \\") {
 			add(Error, "posix-continuation", "PowerShell line continuation uses a backtick (`) or a trailing |, not a backslash")
 		}
+		// PowerShell's own do { } while/until loop also contains "; do"; only the POSIX form counts.
+		posixText := psDoLoopRe.ReplaceAllString(command, ";{")
 		for _, kw := range []string{"[[ ", " ]]", "; then", "; do", "; fi", "; done", "$((", "${"} {
-			if strings.Contains(command, kw) && !(kw == "${" && regexp.MustCompile(`\$\{[A-Za-z_:]+\}`).MatchString(command)) {
+			if strings.Contains(posixText, kw) && !(kw == "${" && regexp.MustCompile(`\$\{[A-Za-z_:]+\}`).MatchString(command)) {
 				add(Error, "posix-syntax", "contains POSIX shell syntax ("+strings.TrimSpace(kw)+") that PowerShell does not understand")
 				break
 			}

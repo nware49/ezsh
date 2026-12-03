@@ -55,6 +55,10 @@ func TestCompatPowerShell(t *testing.T) {
 		{pwsh, "where python", "where-alias"},
 		{pwsh, "find . -name '*.py'", "find-exe"},
 		{pwsh, "if [[ -f x ]]; then echo y; fi", "posix-syntax"},
+		{pwsh, "for f in *.py; do echo $f; done", "posix-syntax"},
+		{pwsh, "$n = 5; do { $n-- } until ($n -eq 0)", ""},
+		{pwsh, "$i = 0; do { $i++ } while ($i -lt 3)", ""},
+		{pwsh, "$i = 0;do{ $i++ } while ($i -lt 3)", ""},
 		{pwsh, "Get-ChildItem -Recurse -File | Where-Object { $_.Length -gt 100MB }", ""},
 		{pwsh, "$env:PATH -split ';'", ""},
 	}
