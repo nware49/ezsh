@@ -22,6 +22,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -46,6 +47,7 @@ type Provider struct {
 
 	mu      sync.Mutex
 	path    string
+	batch   bool // path is a Windows batch launcher, run through cmd.exe
 	version string
 }
 
@@ -76,8 +78,16 @@ func (p *Provider) binary() (string, error) {
 	if err != nil {
 		return "", &provider.Error{Kind: provider.ErrUnavailable, Message: "the Claude Code CLI (`" + p.cfg.Binary + "`) was not found", Hint: installHint}
 	}
-	p.path = path
-	return path, nil
+	p.path, p.batch = resolveLauncher(path)
+	return p.path, nil
+}
+
+// viaBatch reports whether the CLI runs through a Windows batch launcher.
+// Call it after binary.
+func (p *Provider) viaBatch() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.batch
 }
 
 // childEnv returns the environment for the CLI.
@@ -233,6 +243,52 @@ type result struct {
 	ModelUsage map[string]json.RawMessage `json:"modelUsage"`
 }
 
+// generateArgs returns the CLI arguments for a request, and whether the system
+// prompt must be embedded in the stdin prompt instead.
+//
+// batch means the CLI is reached through a Windows batch launcher, whose
+// cmd.exe would cut a multi-line --system-prompt at its first newline (losing
+// every flag after it) and could mangle the quoted JSON schema. Then the
+// system prompt goes in a file in work and the schema is left to the prompt's
+// own instructions: ezsh validates the reply and asks for a correction when
+// it doesn't match.
+func generateArgs(req provider.Request, effort, work string, batch bool) ([]string, bool, error) {
+	args := []string{"-p",
+		"--output-format", "json",
+		"--tools", "",
+		"--strict-mcp-config",
+		"--setting-sources", "",
+		"--no-session-persistence",
+	}
+	embedSystem := false
+	switch {
+	case batch:
+		file := filepath.Join(work, "system-prompt.txt")
+		if err := os.WriteFile(file, []byte(req.System), 0o600); err != nil {
+			return nil, false, err
+		}
+		args = append(args, "--system-prompt-file", file)
+	case len(req.System) <= maxArgSystem:
+		args = append(args, "--system-prompt", req.System)
+	default:
+		args = append(args, "--system-prompt", "You are a text-only command generator used by the ezsh tool. Follow the instructions in the user message.")
+		embedSystem = true
+	}
+	if len(req.Schema) > 0 && !batch {
+		var compact bytes.Buffer
+		if json.Compact(&compact, req.Schema) == nil {
+			args = append(args, "--json-schema", compact.String())
+		}
+	}
+	if req.Model != "" {
+		args = append(args, "--model", req.Model)
+	}
+	if effort != "" {
+		args = append(args, "--effort", strings.ToLower(effort))
+	}
+	return args, embedSystem, nil
+}
+
 // Generate implements provider.Provider.
 func (p *Provider) Generate(ctx context.Context, req provider.Request) (*provider.Response, error) {
 	if req.Model != "" && !modelNameRe.MatchString(req.Model) {
@@ -244,38 +300,19 @@ func (p *Provider) Generate(ctx context.Context, req provider.Request) (*provide
 	}
 	defer os.RemoveAll(work)
 
-	systemInArgs := len(req.System) <= maxArgSystem
-	args := []string{"-p",
-		"--output-format", "json",
-		"--tools", "",
-		"--strict-mcp-config",
-		"--setting-sources", "",
-		"--no-session-persistence",
+	if _, err := p.binary(); err != nil {
+		return nil, err
 	}
-	if systemInArgs {
-		args = append(args, "--system-prompt", req.System)
-	} else {
-		args = append(args, "--system-prompt", "You are a text-only command generator used by the ezsh tool. Follow the instructions in the user message.")
+	args, embedSystem, err := generateArgs(req, p.cfg.Effort, work, p.viaBatch())
+	if err != nil {
+		return nil, err
 	}
-	if len(req.Schema) > 0 {
-		var compact bytes.Buffer
-		if json.Compact(&compact, req.Schema) == nil {
-			args = append(args, "--json-schema", compact.String())
-		}
-	}
-	if req.Model != "" {
-		args = append(args, "--model", req.Model)
-	}
-	if p.cfg.Effort != "" {
-		args = append(args, "--effort", strings.ToLower(p.cfg.Effort))
-	}
-
 	cmd, err := p.command(ctx, args...)
 	if err != nil {
 		return nil, err
 	}
 	cmd.Dir = work
-	cmd.Stdin = strings.NewReader(BuildPrompt(req, !systemInArgs))
+	cmd.Stdin = strings.NewReader(BuildPrompt(req, embedSystem))
 	var stdout, stderr limitedBuffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
