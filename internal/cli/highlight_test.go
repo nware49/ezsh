@@ -2,6 +2,7 @@ package cli
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,5 +47,30 @@ func TestHighlightRoles(t *testing.T) {
 	got = highlight(`dir /s /b %USERPROFILE%`, env.Cmd, mark)
 	if !strings.Contains(got, "<36>/s</>") || !strings.Contains(got, "<35>%USERPROFILE%</>") {
 		t.Errorf("cmd: %s", got)
+	}
+}
+
+func TestHighlightPowerShellHashtableKeys(t *testing.T) {
+	for _, tc := range []struct {
+		name, src string
+		commands  []string
+	}{
+		{"calculated property", "Select-Object @{Name='Process';Expression={Get-Date; Get-Item}}; Write-Output ok", []string{"Select-Object", "Get-Date", "Get-Item", "Write-Output"}},
+		{"nested table and array", "$table=@{Child=@{\nFirst=1;Second=2};Items=@(Get-Date; Get-Item)}; Get-ChildItem", []string{"Get-Date", "Get-Item", "Get-ChildItem"}},
+		{"two calculated properties", `Select-Object @{Name='a';Expression={(Get-Process).Name}},@{Name='b';Expression={Get-Date}}`, []string{"Select-Object", "Get-Process", "Get-Date"}},
+		{"ordinary script block", "ForEach-Object { Get-Date; Write-Output '@{a;b}' }", []string{"ForEach-Object", "Get-Date", "Write-Output"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var commands []string
+			got := highlight(tc.src, env.Pwsh, func(code, text string) string {
+				if code == "1;34" || code == "1;36" {
+					commands = append(commands, text)
+				}
+				return text
+			})
+			if got != tc.src || !slices.Equal(commands, tc.commands) {
+				t.Fatalf("text %q, command tokens %q; want %q, %q", got, commands, tc.src, tc.commands)
+			}
+		})
 	}
 }
