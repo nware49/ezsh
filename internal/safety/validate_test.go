@@ -198,6 +198,16 @@ func TestAvailability(t *testing.T) {
 	if issues := v51.Availability(Analyze("Get-ChildItem -Recurse -File | Where-Object { $_.Length -gt 100MB }; $x.Count", ContextFrom(ps51))); len(issues) != 0 {
 		t.Errorf("expressions reported as missing utilities: %+v", issues)
 	}
+	// loop control keywords are builtins, not programs to find on PATH
+	for _, sh := range []env.Shell{env.Bash, env.Zsh} {
+		le := envFor(sh, "linux", "5.2", "gnu")
+		vl := NewValidator(le, false)
+		vl.LookPath = func(n string) bool { return n == "mv" || n == "echo" }
+		loops := `for f in *.jpeg; do [ -e "$f" ] || continue; mv -n -- "$f" "${f%.jpeg}.jpg"; done; while read l; do [ -z "$l" ] && break; echo "$l"; done < f.txt`
+		if issues := vl.Availability(Analyze(loops, ContextFrom(le))); len(issues) != 0 {
+			t.Errorf("%s: break/continue reported as missing: %+v", sh, issues)
+		}
+	}
 	wsl := envFor(env.Bash, "linux", "5.2", "gnu")
 	wsl.WSL = &env.WSLInfo{Version: 2, Interop: true}
 	vw := NewValidator(wsl, false)
